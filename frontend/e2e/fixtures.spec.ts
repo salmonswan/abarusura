@@ -115,6 +115,68 @@ test('shows an error and Retry loads fixtures on the same tab', async ({ page })
   await expect(panel(page).getByText('Abarusura v Mbarara')).toBeVisible()
 })
 
+for (const answer of ['data', 'error'] as const) {
+  test(`keeps keyboard Retry focus in fixtures through loading and ${answer}`, async ({ page }) => {
+    const { promise: gate, resolve: release } = Promise.withResolvers<void>()
+    await stubFixtures(page, ['error', answer === 'data' ? { rows, gate } : 'error'])
+    await page.goto('/fixtures')
+    const retry = panel(page).getByRole('button', { name: 'Retry', exact: true })
+    await expect(retry).toBeVisible()
+    await retry.focus()
+    await page.evaluate(() => {
+      const observer = new MutationObserver(() => {
+        if (document.activeElement === document.body) document.body.dataset.retryFocusLost = 'true'
+      })
+      observer.observe(document.body, { childList: true, subtree: true })
+    })
+    const focusIsInside = () => panel(page).evaluate((el) => {
+      const region = el.closest('section') ?? el
+      return document.activeElement !== document.body && region.contains(document.activeElement)
+    })
+    try {
+      await page.keyboard.press('Enter')
+      if (answer === 'data') {
+        await expect(panel(page).getByText('Loading fixtures')).toBeVisible()
+        await expect.poll(focusIsInside).toBe(true)
+        release()
+        await expect(list(page)).toHaveCount(7)
+      } else {
+        await expect(retry).toBeVisible()
+      }
+      await expect.poll(focusIsInside).toBe(true)
+      await expect(page.locator('body')).not.toHaveAttribute('data-retry-focus-lost', 'true')
+      const indicator = await page.locator(':focus').evaluate((el) => {
+        const style = getComputedStyle(el)
+        return { color: style.outlineColor, width: style.outlineWidth, shadow: style.boxShadow }
+      })
+      expect(indicator.color).toBe('rgb(255, 255, 255)')
+      expect(indicator.width).toBe('3px')
+      expect(indicator.shadow).toContain('rgb(12, 20, 50)')
+      await page.keyboard.press('Tab')
+      await expect(tab(page, 'All')).toBeFocused()
+      await expect.poll(focusIsInside).toBe(true)
+      await axe(page)
+    } finally {
+      release()
+    }
+  })
+}
+
+test('first fixtures load does not steal keyboard focus', async ({ page }) => {
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>()
+  await stubFixtures(page, { rows, gate })
+  try {
+    await page.goto('/fixtures')
+    await expect(panel(page).getByText('Loading fixtures')).toBeVisible()
+    await tab(page, 'Women').focus()
+    release()
+    await expect(list(page)).toHaveCount(7)
+    await expect(tab(page, 'Women')).toBeFocused()
+  } finally {
+    release()
+  }
+})
+
 test('times out precisely after ten seconds without an answer', async ({ page }) => {
   const { promise: gate, resolve } = Promise.withResolvers<void>()
   const requests = await stubFixtures(page, { rows, gate })

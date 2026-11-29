@@ -127,6 +127,71 @@ test('retries a failed request and shows fixtures', async ({ page }) => {
   await expect(strip(page).getByRole('button', { name: 'Retry' })).toHaveCount(0)
 })
 
+for (const answer of ['data', 'error'] as const) {
+  test(`keeps keyboard Retry focus in matchday through loading and ${answer}`, async ({ page }) => {
+    const { promise: gate, resolve: release } = Promise.withResolvers<void>()
+    await stubFixtures(page, ['error', answer === 'data' ? { rows, gate } : 'error'])
+    await open(page)
+    const region = strip(page)
+    const retry = region.getByRole('button', { name: 'Retry', exact: true })
+    await expect(retry).toBeVisible()
+    await retry.focus()
+    await page.evaluate(() => {
+      const observer = new MutationObserver(() => {
+        if (document.activeElement === document.body) document.body.dataset.retryFocusLost = 'true'
+      })
+      observer.observe(document.body, { childList: true, subtree: true })
+    })
+    try {
+      await page.keyboard.press('Enter')
+      if (answer === 'data') {
+        await expect(region.getByText('Loading fixtures')).toBeVisible()
+        await expect.poll(() => region.evaluate((el) => el.contains(document.activeElement))).toBe(true)
+        release()
+        await expect(region.getByText('Abarusura v Fort Portal')).toBeVisible()
+      } else {
+        await expect(retry).toBeVisible()
+      }
+      await expect.poll(() => region.evaluate((el) => el.contains(document.activeElement))).toBe(true)
+      await expect(page.locator('body')).not.toHaveAttribute('data-retry-focus-lost', 'true')
+      const indicator = await page.locator(':focus').evaluate((el) => {
+        const style = getComputedStyle(el)
+        return { color: style.outlineColor, width: style.outlineWidth, shadow: style.boxShadow }
+      })
+      expect(indicator.color).toBe('rgb(255, 255, 255)')
+      expect(indicator.width).toBe('3px')
+      expect(indicator.shadow).toContain('rgb(12, 20, 50)')
+      await page.keyboard.press('Tab')
+      await expect(region.getByRole('button', { name: answer === 'data' ? 'Pause countdown' : 'Retry', exact: true })).toBeFocused()
+      await page.clock.resume()
+      expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([])
+    } finally {
+      release()
+    }
+  })
+}
+
+test('first load and kickoff refetch do not steal keyboard focus', async ({ page }) => {
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>()
+  const imminent = fixture({ kickoff: '2026-12-03T10:00:02Z', opponent: 'Mbarara' })
+  await stubFixtures(page, [{ rows: [imminent, ...rows], gate }, rows])
+  try {
+    await open(page)
+    await expect(strip(page).getByText('Loading fixtures')).toBeVisible()
+    await page.keyboard.press('Tab')
+    const target = await page.locator(':focus').elementHandle()
+    expect(target).not.toBeNull()
+    release()
+    await expect(strip(page).getByText('Abarusura v Mbarara')).toBeVisible()
+    expect(await target!.evaluate((el) => el === document.activeElement)).toBe(true)
+    await page.clock.runFor(2000)
+    await expect(strip(page).getByText('Abarusura v Fort Portal')).toBeVisible()
+    expect(await target!.evaluate((el) => el === document.activeElement)).toBe(true)
+  } finally {
+    release()
+  }
+})
+
 test('treats no answer after ten seconds as an error', async ({ page }) => {
   const { promise: gate, resolve: release } = Promise.withResolvers<void>()
   const requests = await stubFixtures(page, { rows, gate })

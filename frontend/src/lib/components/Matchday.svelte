@@ -11,6 +11,7 @@
   let paused = $state(false)
   let interval: ReturnType<typeof setInterval> | undefined
   let mounted = false
+  let region: HTMLElement
 
   function stopClock() {
     clearInterval(interval)
@@ -51,6 +52,11 @@
     }
   }
 
+  function retry() {
+    region.focus()
+    void refresh()
+  }
+
   function toggleCountdown() {
     paused = !paused
     try {
@@ -77,7 +83,7 @@
   })
 </script>
 
-<section class="matchday" aria-labelledby="matchday-heading">
+<section class="matchday" aria-labelledby="matchday-heading" tabindex="-1" bind:this={region}>
   <h2 id="matchday-heading" class="visually-hidden">Matchday</h2>
   <div class="panels" aria-busy={requestState === 'loading' ? 'true' : undefined}>
     {#if requestState === 'loading'}
@@ -85,7 +91,7 @@
     {:else if requestState === 'error'}
       <div class="status">
         <p>The fixtures could not load.</p>
-        <button class="btn red" type="button" onclick={refresh}>Retry</button>
+        <button class="btn red" type="button" onclick={retry}>Retry</button>
       </div>
     {:else}
       <div class="next">
@@ -131,6 +137,11 @@
 </section>
 
 <style>
+  .matchday:focus-visible {
+    outline: 3px solid var(--white);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 3px var(--navy);
+  }
   .visually-hidden {
     position: absolute;
     width: 1px;

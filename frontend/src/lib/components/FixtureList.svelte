@@ -16,6 +16,7 @@
   let requestState = $state<'loading' | 'ready' | 'error'>('loading')
   let mounted = false
   let tablist: HTMLDivElement
+  let region: HTMLElement
   const team = $derived(tabs[selected].team)
   const groups = $derived(byMonth(team === null ? rows : rows.filter((row) => row.team === team), now))
   const emptyMessage = $derived(rows.length === 0 || team === null ? 'No fixtures yet' : `No ${team === 'academy' ? 'academy' : `${team}'s`} fixtures yet`)
@@ -33,6 +34,11 @@
     }
   }
 
+  function retry() {
+    region.focus()
+    void refresh()
+  }
+
   function moveTab(event: KeyboardEvent) {
     const next = nextTab(selected, event.key, tabs.length)
     if (next === null) return
@@ -48,6 +54,7 @@
   })
 </script>
 
+<section class="fixtures" aria-label="Fixtures" tabindex="-1" bind:this={region}>
 <div class="tabs" role="tablist" aria-label="Filter fixtures" bind:this={tablist}>
   {#each tabs as tab, index}
     <button
@@ -73,7 +80,7 @@
     <p>Loading fixtures</p>
   {:else if requestState === 'error'}
     <p>The fixtures could not load.</p>
-    <button class="btn retry" onclick={refresh}>Retry</button>
+    <button class="btn retry" onclick={retry}>Retry</button>
   {:else if groups.length === 0}
     <p>{emptyMessage}</p>
   {:else}
@@ -94,8 +101,14 @@
   {/if}
   <noscript><p>Turn on JavaScript to see fixtures.</p></noscript>
 </div>
+</section>
 
 <style>
+  .fixtures:focus-visible {
+    outline: 3px solid var(--white);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 3px var(--navy);
+  }
   .tabs {
     display: flex;
     gap: 8px;
