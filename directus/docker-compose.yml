@@ -20,7 +20,7 @@ services:
       db:
         condition: service_healthy
     ports:
-      - "127.0.0.1:8065:8055"
+      - "127.0.0.1:${DIRECTUS_PORT:-8065}:8055"
     environment:
       SECRET: ${DIRECTUS_SECRET:?run make-env.sh first}
       DB_CLIENT: pg
@@ -31,7 +31,15 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       ADMIN_EMAIL: ${ADMIN_EMAIL:?run make-env.sh first}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?run make-env.sh first}
-      PUBLIC_URL: http://localhost:8065
+      PUBLIC_URL: http://localhost:${DIRECTUS_PORT:-8065}
+      MIGRATIONS_PATH: /directus/migrations
+      CORS_ENABLED: "true"
+      CORS_ORIGIN: "http://localhost:4173,http://localhost:5173"
+    volumes:
+      - ./schema:/directus/schema:ro
+      - ./migrations:/directus/migrations:ro
+      - ./extensions/fixture-rules:/directus/extensions/fixture-rules:ro
+    command: ["sh", "-c", "node cli.js bootstrap && node cli.js schema apply --yes /directus/schema/snapshot.yaml && exec node docker-entrypoint.cjs"]
 
 volumes:
   db-data:
