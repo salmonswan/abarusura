@@ -91,8 +91,16 @@
           </div>
         {/each}
       </div>
-      <button type="button" onclick={togglePaused}>{paused ? 'Play' : 'Pause'}</button>
     </div>
+    <button type="button" class="toggle" aria-label={paused ? 'Play' : 'Pause'} onclick={togglePaused}>
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+        {#if paused}
+          <path d="M4 2.5v11l9.5-5.5z" fill="currentColor" />
+        {:else}
+          <path d="M4 2.5h3v11H4zM9 2.5h3v11H9z" fill="currentColor" />
+        {/if}
+      </svg>
+    </button>
   {/if}
 </section>
 
@@ -176,13 +184,26 @@
     animation-play-state: paused;
   }
 
-  button {
-    padding: 10px 16px;
-    border: 1px solid var(--mist);
-    background: var(--navy);
+  .toggle {
+    position: absolute;
+    right: 16px;
+    bottom: 16px;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid rgb(255 255 255 / 50%);
+    border-radius: 50%;
+    background: rgb(12 20 50 / 60%);
     color: var(--white);
-    font: inherit;
     cursor: pointer;
+    opacity: 0.75;
+  }
+
+  .toggle:hover,
+  .toggle:focus-visible {
+    opacity: 1;
   }
 
   @keyframes photo-fade-in {

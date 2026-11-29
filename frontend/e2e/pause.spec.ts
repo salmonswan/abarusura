@@ -26,6 +26,28 @@ test('plays through the photos with three hidden progress bars', async ({ page }
   await expectPhoto(page, secondAlt)
 })
 
+test('pause is a text-free target in the bottom-right quarter of the photo', async ({ page }) => {
+  await page.goto('/')
+  const pause = page.getByRole('button', { name: 'Pause', exact: true })
+  await expect(pause).toBeVisible()
+  expect.soft((await pause.textContent())?.trim()).toBe('')
+
+  const openingBox = await page.locator('.opening').boundingBox()
+  const pauseBox = await pause.boundingBox()
+  if (!openingBox || !pauseBox) throw new Error('Missing opening or Pause bounding box')
+  expect.soft(pauseBox.width).toBeGreaterThanOrEqual(24)
+  expect.soft(pauseBox.height).toBeGreaterThanOrEqual(24)
+  expect.soft(pauseBox.x).toBeGreaterThanOrEqual(openingBox.x + openingBox.width / 2)
+  expect.soft(pauseBox.y).toBeGreaterThanOrEqual(openingBox.y + openingBox.height / 2)
+  expect.soft(pauseBox.x + pauseBox.width).toBeLessThanOrEqual(openingBox.x + openingBox.width)
+  expect.soft(pauseBox.y + pauseBox.height).toBeLessThanOrEqual(openingBox.y + openingBox.height)
+
+  await pause.click()
+  const play = page.getByRole('button', { name: 'Play', exact: true })
+  await expect(play).toBeVisible()
+  expect.soft((await play.textContent())?.trim()).toBe('')
+})
+
 test('pause saves the flag and stops photos, zoom and the bar', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Pause', exact: true }).click()
