@@ -45,6 +45,7 @@ test('shows the next fixture with Hoima kickoff and a quiet countdown', async ({
   await expect(matchday.locator('.count')).toHaveAttribute('aria-live', 'off')
   await expect(matchday.locator('.count b')).toHaveText(['3', '1', '0', '00'])
   await expect(matchday.locator('.panels')).not.toHaveAttribute('aria-busy', 'true')
+  await expect(matchday.locator('[role="status"], [role="alert"], [aria-live="polite"], [aria-live="assertive"]')).toBeEmpty()
 })
 
 for (const reducedMotion of ['no-preference', 'reduce'] as const) {
@@ -187,6 +188,7 @@ test('first load and kickoff refetch do not steal keyboard focus', async ({ page
     await page.clock.runFor(2000)
     await expect(strip(page).getByText('Abarusura v Fort Portal')).toBeVisible()
     expect(await target!.evaluate((el) => el === document.activeElement)).toBe(true)
+    await expect(strip(page).locator('[role="status"], [role="alert"], [aria-live="polite"], [aria-live="assertive"]')).toBeEmpty()
   } finally {
     release()
   }
@@ -386,3 +388,52 @@ for (const state of ['data', 'empty', 'error'] as const) {
     expect(violations).toEqual([])
   })
 }
+
+test('announces each failed retry once from a persistent status and marks the focused region busy', async ({ page }) => {
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>()
+  await stubFixtures(page, 'error')
+  await open(page)
+  const region = strip(page)
+  await expect(region).toHaveAttribute('tabindex', '-1')
+  await expect(region.getByRole('button', { name: 'Retry', exact: true })).toBeVisible()
+  const live = region.locator('[role="status"], [role="alert"], [aria-live="polite"], [aria-live="assertive"]')
+  await expect(live).toHaveCount(1)
+  const status = await live.elementHandle()
+  await live.evaluate((el) => {
+    el.setAttribute('data-announcements', '0')
+    new MutationObserver(() => {
+      if (el.textContent?.trim()) el.setAttribute('data-announcements', String(Number(el.getAttribute('data-announcements')) + 1))
+    }).observe(el, { childList: true, characterData: true, subtree: true })
+  })
+  await page.route('**/items/fixtures**', async (route) => {
+    await gate
+    await route.fulfill({ status: 503, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ errors: [{ message: 'Unavailable' }] }) })
+  })
+  try {
+    await region.getByRole('button', { name: 'Retry', exact: true }).focus()
+    await page.keyboard.press('Enter')
+    await expect(region).toBeFocused()
+    await expect(region).toHaveAttribute('aria-busy', 'true')
+    await expect(live).toBeEmpty()
+    expect(await status!.evaluate((el) => el.isConnected)).toBe(true)
+    release()
+    await expect(live).toHaveText('The fixtures could not load.')
+    await expect(live).toHaveCount(1)
+    await expect(live).toHaveAttribute('data-announcements', '1')
+    await expect(region).not.toHaveAttribute('aria-busy', 'true')
+    await expect(region).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(region.getByRole('button', { name: 'Retry', exact: true })).toBeFocused()
+    await region.focus()
+    await expect(live).toHaveAttribute('data-announcements', '1')
+    await stubFixtures(page, rows)
+    await region.getByRole('button', { name: 'Retry', exact: true }).click()
+    await expect(region.getByText('Abarusura v Fort Portal')).toBeVisible()
+    await expect(region).not.toHaveAttribute('aria-busy', 'true')
+    await expect(live).toBeEmpty()
+    expect(await status!.evaluate((el) => el.isConnected)).toBe(true)
+    await expect(live).toHaveAttribute('data-announcements', '1')
+  } finally {
+    release()
+  }
+})

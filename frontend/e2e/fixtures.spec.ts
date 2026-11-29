@@ -235,3 +235,52 @@ test.describe('with scripts off', () => {
     expect(requests.count).toBe(0)
   })
 })
+
+test('announces each failed retry once from a persistent status and marks the focused region busy', async ({ page }) => {
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>()
+  await stubFixtures(page, 'error')
+  await page.goto('/fixtures')
+  const region = page.getByRole('region', { name: 'Fixtures', exact: true })
+  await expect(region).toHaveAttribute('tabindex', '-1')
+  await expect(region.getByRole('button', { name: 'Retry', exact: true })).toBeVisible()
+  const live = region.locator('[role="status"], [role="alert"], [aria-live="polite"], [aria-live="assertive"]')
+  await expect(live).toHaveCount(1)
+  const status = await live.elementHandle()
+  await live.evaluate((el) => {
+    el.setAttribute('data-announcements', '0')
+    new MutationObserver(() => {
+      if (el.textContent?.trim()) el.setAttribute('data-announcements', String(Number(el.getAttribute('data-announcements')) + 1))
+    }).observe(el, { childList: true, characterData: true, subtree: true })
+  })
+  await page.route('**/items/fixtures**', async (route) => {
+    await gate
+    await route.fulfill({ status: 503, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ errors: [{ message: 'Unavailable' }] }) })
+  })
+  try {
+    await region.getByRole('button', { name: 'Retry', exact: true }).focus()
+    await page.keyboard.press('Enter')
+    await expect(region).toBeFocused()
+    await expect(region).toHaveAttribute('aria-busy', 'true')
+    await expect(live).toBeEmpty()
+    expect(await status!.evaluate((el) => el.isConnected)).toBe(true)
+    release()
+    await expect(live).toHaveText('The fixtures could not load.')
+    await expect(live).toHaveCount(1)
+    await expect(live).toHaveAttribute('data-announcements', '1')
+    await expect(region).not.toHaveAttribute('aria-busy', 'true')
+    await expect(region).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(tab(page, 'All')).toBeFocused()
+    await region.focus()
+    await expect(live).toHaveAttribute('data-announcements', '1')
+    await stubFixtures(page, rows)
+    await region.getByRole('button', { name: 'Retry', exact: true }).click()
+    await expect(list(page)).toHaveCount(7)
+    await expect(region).not.toHaveAttribute('aria-busy', 'true')
+    await expect(live).toBeEmpty()
+    expect(await status!.evaluate((el) => el.isConnected)).toBe(true)
+    await expect(live).toHaveAttribute('data-announcements', '1')
+  } finally {
+    release()
+  }
+})

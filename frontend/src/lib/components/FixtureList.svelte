@@ -54,7 +54,7 @@
   })
 </script>
 
-<section class="fixtures" aria-label="Fixtures" tabindex="-1" bind:this={region}>
+<section class="fixtures" aria-label="Fixtures" aria-busy={requestState === 'loading'} tabindex="-1" bind:this={region}>
 <div class="tabs" role="tablist" aria-label="Filter fixtures" bind:this={tablist}>
   {#each tabs as tab, index}
     <button
@@ -76,10 +76,10 @@
   aria-busy={requestState === 'loading'}
   tabindex="0"
 >
+  <p role="status">{requestState === 'error' ? 'The fixtures could not load.' : ''}</p>
   {#if requestState === 'loading'}
     <p>Loading fixtures</p>
   {:else if requestState === 'error'}
-    <p>The fixtures could not load.</p>
     <button class="btn retry" onclick={retry}>Retry</button>
   {:else if groups.length === 0}
     <p>{emptyMessage}</p>
@@ -118,7 +118,6 @@
     padding: 12px 18px;
     font: inherit;
     font-weight: 700;
-    font-size: 14px;
     color: var(--mist);
     background: transparent;
     border: 0;
@@ -139,6 +138,7 @@
     padding: 18px clamp(16px, 4vw, 40px) 40px;
     min-height: 420px;
   }
+  .list p[role="status"]:empty { margin: 0; }
   .list:focus-visible {
     outline-color: var(--navy);
     outline-offset: -5px;
