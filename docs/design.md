@@ -60,7 +60,7 @@ A 12px band of diagonal red and navy stripes, `repeating-linear-gradient(135deg,
 - **Rules:**
   - Nothing is hidden until an animation runs. With scripts off or motion off, every word and picture is visible.
   - Anything that moves for more than 5 seconds has a Pause button. The choice is kept for the visit in sessionStorage under `abar-paused`.
-  - The Pause button's label changes between Pause and Play. It has no `aria-pressed`.
+  - The opening's Pause button is a small round icon (pause bars or play triangle), 40px, in the bottom-right corner of the photo. Only its white border is quieter at rest (50% opacity), becoming fully opaque when hovered or keyboard-focused. The white icon stays fully opaque on an 80% navy backing for contrast over bright photos. Its accessible name changes between Pause and Play. It has no `aria-pressed`.
   - The zoom, cross-fade and Pause button start only when the script runs. With scripts off nothing moves.
   - With `prefers-reduced-motion: reduce`, there are no animations, transitions or view transitions. The opening shows the first photo only, with no Pause button.
   - The countdown still counts down with reduced motion on, because it is information and not decoration.
