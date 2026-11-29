@@ -87,7 +87,9 @@ Every part that reads from Directus (fixtures, results, partners) shows loading,
 For the matchday strip and Fixtures:
 - Loading says "Loading fixtures" and sets `aria-busy` on the region, with no moving skeleton.
 - A request with no answer after 10 seconds counts as an error. The error says "The fixtures could not load." and offers a Retry button that fetches again.
-- Retry must keep keyboard focus inside its region while loading and after success, an empty response or another error. Move focus to the region heading or tab panel before removing the Retry button, never to the page body (WCAG 2.4.3).
+- Retry moves focus to its named region: Matchday for the matchday strip, or Fixtures for the fixture list. Both regions have `tabindex="-1"`, so neither is a Tab stop. Focus stays there while loading and after data, an empty response or another error (WCAG 2.4.3).
+- The first load and the countdown refetch never move focus.
+- Each region has one persistent polite status line. It announces each failure once. A successful load stays quiet.
 - On Fixtures an empty list says "No fixtures yet". When fixtures exist but a team tab has none, it says "No men's fixtures yet", "No women's fixtures yet" or "No academy fixtures yet" for that tab.
 - In the matchday strip the next fixture panel says "No fixture set yet" and each empty result panel says "No result yet".
 - The prerendered HTML holds the loading state and a `<noscript>` line: "Turn on JavaScript to see fixtures."
