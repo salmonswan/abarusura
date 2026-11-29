@@ -29,6 +29,14 @@ test.beforeEach(async ({ page, javaScriptEnabled }) => {
   }
 })
 
+test('preserves compact fixture tab typography', async ({ page }) => {
+  await stubFixtures(page, rows)
+  await page.goto('/fixtures')
+  for (const name of ['All', 'Men', 'Women', 'Academy']) {
+    await expect(tab(page, name)).toHaveCSS('font-size', '14px')
+  }
+})
+
 test('orders months and rows with Hoima dates and home side first', async ({ page }) => {
   await stubFixtures(page, rows)
   await page.goto('/fixtures')
@@ -115,6 +123,68 @@ test('shows an error and Retry loads fixtures on the same tab', async ({ page })
   await expect(panel(page).getByText('Abarusura v Mbarara')).toBeVisible()
 })
 
+for (const answer of ['data', 'error'] as const) {
+  test(`keeps keyboard Retry focus in fixtures through loading and ${answer}`, async ({ page }) => {
+    const { promise: gate, resolve: release } = Promise.withResolvers<void>()
+    await stubFixtures(page, ['error', answer === 'data' ? { rows, gate } : 'error'])
+    await page.goto('/fixtures')
+    const retry = panel(page).getByRole('button', { name: 'Retry', exact: true })
+    await expect(retry).toBeVisible()
+    await retry.focus()
+    await page.evaluate(() => {
+      const observer = new MutationObserver(() => {
+        if (document.activeElement === document.body) document.body.dataset.retryFocusLost = 'true'
+      })
+      observer.observe(document.body, { childList: true, subtree: true })
+    })
+    const focusIsInside = () => panel(page).evaluate((el) => {
+      const region = el.closest('section') ?? el
+      return document.activeElement !== document.body && region.contains(document.activeElement)
+    })
+    try {
+      await page.keyboard.press('Enter')
+      if (answer === 'data') {
+        await expect(panel(page).getByText('Loading fixtures')).toBeVisible()
+        await expect.poll(focusIsInside).toBe(true)
+        release()
+        await expect(list(page)).toHaveCount(7)
+      } else {
+        await expect(retry).toBeVisible()
+      }
+      await expect.poll(focusIsInside).toBe(true)
+      await expect(page.locator('body')).not.toHaveAttribute('data-retry-focus-lost', 'true')
+      const indicator = await page.locator(':focus').evaluate((el) => {
+        const style = getComputedStyle(el)
+        return { color: style.outlineColor, width: style.outlineWidth, shadow: style.boxShadow }
+      })
+      expect(indicator.color).toBe('rgb(255, 255, 255)')
+      expect(indicator.width).toBe('3px')
+      expect(indicator.shadow).toContain('rgb(12, 20, 50)')
+      await page.keyboard.press('Tab')
+      await expect(tab(page, 'All')).toBeFocused()
+      await expect.poll(focusIsInside).toBe(true)
+      await axe(page)
+    } finally {
+      release()
+    }
+  })
+}
+
+test('first fixtures load does not steal keyboard focus', async ({ page }) => {
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>()
+  await stubFixtures(page, { rows, gate })
+  try {
+    await page.goto('/fixtures')
+    await expect(panel(page).getByText('Loading fixtures')).toBeVisible()
+    await tab(page, 'Women').focus()
+    release()
+    await expect(list(page)).toHaveCount(7)
+    await expect(tab(page, 'Women')).toBeFocused()
+  } finally {
+    release()
+  }
+})
+
 test('times out precisely after ten seconds without an answer', async ({ page }) => {
   const { promise: gate, resolve } = Promise.withResolvers<void>()
   const requests = await stubFixtures(page, { rows, gate })
@@ -172,4 +242,53 @@ test.describe('with scripts off', () => {
     await expect(panel(page).locator('noscript p')).toBeVisible()
     expect(requests.count).toBe(0)
   })
+})
+
+test('announces each failed retry once from a persistent status and marks the focused region busy', async ({ page }) => {
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>()
+  await stubFixtures(page, 'error')
+  await page.goto('/fixtures')
+  const region = page.getByRole('region', { name: 'Fixtures', exact: true })
+  await expect(region).toHaveAttribute('tabindex', '-1')
+  await expect(region.getByRole('button', { name: 'Retry', exact: true })).toBeVisible()
+  const live = region.locator('[role="status"], [role="alert"], [aria-live="polite"], [aria-live="assertive"]')
+  await expect(live).toHaveCount(1)
+  const status = await live.elementHandle()
+  await live.evaluate((el) => {
+    el.setAttribute('data-announcements', '0')
+    new MutationObserver(() => {
+      if (el.textContent?.trim()) el.setAttribute('data-announcements', String(Number(el.getAttribute('data-announcements')) + 1))
+    }).observe(el, { childList: true, characterData: true, subtree: true })
+  })
+  await page.route('**/items/fixtures**', async (route) => {
+    await gate
+    await route.fulfill({ status: 503, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ errors: [{ message: 'Unavailable' }] }) })
+  })
+  try {
+    await region.getByRole('button', { name: 'Retry', exact: true }).focus()
+    await page.keyboard.press('Enter')
+    await expect(region).toBeFocused()
+    await expect(region).toHaveAttribute('aria-busy', 'true')
+    await expect(live).toBeEmpty()
+    expect(await status!.evaluate((el) => el.isConnected)).toBe(true)
+    release()
+    await expect(live).toHaveText('The fixtures could not load.')
+    await expect(live).toHaveCount(1)
+    await expect(live).toHaveAttribute('data-announcements', '1')
+    await expect(region).not.toHaveAttribute('aria-busy', 'true')
+    await expect(region).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(tab(page, 'All')).toBeFocused()
+    await region.focus()
+    await expect(live).toHaveAttribute('data-announcements', '1')
+    await stubFixtures(page, rows)
+    await region.getByRole('button', { name: 'Retry', exact: true }).click()
+    await expect(list(page)).toHaveCount(7)
+    await expect(region).not.toHaveAttribute('aria-busy', 'true')
+    await expect(live).toBeEmpty()
+    expect(await status!.evaluate((el) => el.isConnected)).toBe(true)
+    await expect(live).toHaveAttribute('data-announcements', '1')
+  } finally {
+    release()
+  }
 })

@@ -11,6 +11,7 @@
   let paused = $state(false)
   let interval: ReturnType<typeof setInterval> | undefined
   let mounted = false
+  let region: HTMLElement
 
   function stopClock() {
     clearInterval(interval)
@@ -51,6 +52,11 @@
     }
   }
 
+  function retry() {
+    region.focus()
+    void refresh()
+  }
+
   function toggleCountdown() {
     paused = !paused
     try {
@@ -77,17 +83,18 @@
   })
 </script>
 
-<section class="matchday" aria-labelledby="matchday-heading">
+<section class="matchday" aria-labelledby="matchday-heading" aria-busy={requestState === 'loading'} tabindex="-1" bind:this={region}>
   <h2 id="matchday-heading" class="visually-hidden">Matchday</h2>
   <div class="panels" aria-busy={requestState === 'loading' ? 'true' : undefined}>
+    <div class="status" class:inactive={requestState !== 'error'}>
+      <p role="status">{requestState === 'error' ? 'The fixtures could not load.' : ''}</p>
+      {#if requestState === 'error'}
+        <button class="btn red" type="button" onclick={retry}>Retry</button>
+      {/if}
+    </div>
     {#if requestState === 'loading'}
       <p class="status">Loading fixtures</p>
-    {:else if requestState === 'error'}
-      <div class="status">
-        <p>The fixtures could not load.</p>
-        <button class="btn red" type="button" onclick={refresh}>Retry</button>
-      </div>
-    {:else}
+    {:else if requestState === 'ready'}
       <div class="next">
         {#if next}
           <div class="tag next-tag">NEXT FIXTURE · {teamLabel(next.team).toUpperCase()}</div>
@@ -131,6 +138,11 @@
 </section>
 
 <style>
+  .matchday:focus-visible {
+    outline: 3px solid var(--white);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 3px var(--navy);
+  }
   .visually-hidden {
     position: absolute;
     width: 1px;
@@ -145,6 +157,8 @@
   .panels { display: grid; }
   .panels > * { padding: 22px 26px; min-width: 0; }
   .status { grid-column: 1 / -1; margin: 0; }
+  .status.inactive { padding: 0; }
+  .status p:empty { margin: 0; }
   .status p { margin-top: 0; }
   .tag { font-size: 12px; font-weight: 700; letter-spacing: .16em; }
   .next { position: relative; background: var(--red); color: white; }
