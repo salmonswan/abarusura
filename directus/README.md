@@ -1,0 +1,146 @@
+# Directus
+
+Directus 12.6.1 and Postgres run from the files in this directory. Fixture rows are not seeded. Run Compose commands from this directory unless shown otherwise.
+
+## Laptop and CI
+
+```sh
+./make-env.sh
+docker compose up -d
+```
+
+`make-env.sh` supplies development credentials. Keep it for laptops and CI, never for the server. `DIRECTUS_PORT` changes the loopback host port (default 8065). After a pull, run `docker compose up -d --force-recreate directus`.
+
+## Server
+
+The target is a shared Ubuntu host with host nginx and certbot. Directus lives at `https://abarusura-cms.fikia.app`; the static preview lives at `https://abarusura-preview.fikia.app`. Do not replace another site's nginx configuration or restart nginx.
+
+From the local repo root, copy the two Compose files and the complete `schema/`, `migrations/` and `extensions/fixture-rules/` directories. For example, with `SERVER` set to the host's SSH alias:
+
+```sh
+ssh "$SERVER" 'mkdir -p /home/phi/abarusura/directus'
+rsync -av --exclude='.env' --exclude='make-env.sh' directus/ "$SERVER":/home/phi/abarusura/directus/
+```
+
+Do not copy a laptop `.env`. On the server, write `/home/phi/abarusura/directus/.env` yourself, with mode 600. Never run `make-env.sh` there. Generate separate strong random values with `openssl rand -hex 32`; store the real values safely. Required entries are:
+
+```dotenv
+DB_PASSWORD=<separate random database password>
+DIRECTUS_SECRET=<separate random signing secret>
+ADMIN_EMAIL=<administrator email>
+ADMIN_PASSWORD=<separate random administrator password>
+```
+
+Keep this file out of git. Do not replace an existing server's database password or signing secret during an upgrade. The bootstrap admin entries create the first administrator; changing them is not a password reset.
+
+```sh
+cd /home/phi/abarusura/directus
+chmod 600 .env
+docker compose -f docker-compose.yml -f docker-compose.server.yml config
+docker compose -f docker-compose.yml -f docker-compose.server.yml up -d
+curl -fsS http://127.0.0.1:8065/server/ping
+```
+
+Expect `pong`. Port 8065 is free on the target host. Leave `DIRECTUS_PORT` unset there: the base file publishes only `127.0.0.1:8065`, not a public interface. The override adds no second port, enables the in-memory rate limiter and restarts both services unless stopped. Do not use `down -v` on the server: it deletes the database volume.
+
+### Host nginx and TLS
+
+Point the CMS DNS record at the host. Add a dedicated site file, not a replacement for the shared nginx configuration. Before the certificate exists, use an HTTP-only server for this name with the ACME location below. Create `/home/phi/abarusura/acme` and allow nginx to traverse and read it. Validate and reload nginx, then obtain the certificate without restarting it:
+
+```sh
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot certonly --webroot -w /home/phi/abarusura/acme -d abarusura-cms.fikia.app
+```
+
+After issuance, the site's complete configuration can be:
+
+```nginx
+server {
+    listen 80;
+    server_name abarusura-cms.fikia.app;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /home/phi/abarusura/acme;
+    }
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    server_name abarusura-cms.fikia.app;
+    ssl_certificate /etc/letsencrypt/live/abarusura-cms.fikia.app/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/abarusura-cms.fikia.app/privkey.pem;
+
+    # Raise this and the Directus upload limit together if larger uploads are needed.
+    client_max_body_size 10m;
+
+    location / {
+        proxy_pass http://127.0.0.1:8065;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+Run `sudo nginx -t && sudo systemctl reload nginx` after installing it. Never restart nginx on this shared host. Keep certbot renewal enabled, with a deploy hook that validates and reloads nginx after renewal, for example `sudo certbot renew --deploy-hook 'nginx -t && systemctl reload nginx'`. Preserve the host's existing renewal setup and other tenants.
+
+## Upgrade
+
+Back up the server database first. Run `git pull` in the source checkout and repeat the rsync above, preserving the server `.env`. If the server uses a git checkout instead, pull there. Then on the server:
+
+```sh
+cd /home/phi/abarusura/directus
+docker compose -f docker-compose.yml -f docker-compose.server.yml up -d --force-recreate directus
+curl -fsS http://127.0.0.1:8065/server/ping
+```
+
+The start command runs bootstrap and custom migrations in `migrations/`, applies `schema/snapshot.yaml`, then starts Directus, which loads the `fixture-rules` hook. A plain `up -d` keeps a running container when only those bind-mounted files change. `--force-recreate directus` makes the start command run against the existing database. There is no upgrade step in the admin app.
+
+## Schema changes
+
+All schema lives in the repo. Applying the snapshot removes collections and fields made by hand in the admin at the next start, including their data. Make schema edits only on a disposable development database, then export the snapshot before recreating the container:
+
+```sh
+docker compose exec directus node cli.js schema snapshot --yes /tmp/s.yaml
+docker compose cp directus:/tmp/s.yaml schema/snapshot.yaml
+```
+
+A new Directus image needs a snapshot exported from that image in the same PR. Policy changes need a new migration file such as `migrations/abar002-NAME.mjs`; never edit an already applied migration.
+
+## Add a staff user
+
+Sign in to the CMS admin as an administrator. In User directory, create a user and select the **Club staff** role, not just a policy. Send the password by a separate channel. Staff can then enter and publish fixtures and add scores without sharing the administrator account.
+
+## Access rules
+
+ASVS V8.1.1 and V8.1.2:
+
+| Account | Allowed access |
+| --- | --- |
+| Public | Read published fixtures only. No writes and no access to users or other collections. |
+| Club staff | Create, read, change and delete fixtures, including drafts and every field. The admin app's minimum reads, including their own user and project settings. No other users and no settings changes. |
+| Admin | Full administration, including draft fixtures. |
+| Everyone, including admin | A men's or women's fixture needs a nonblank opponent. The `fixture-rules` hook enforces this on create and update. Academy events may omit it. |
+
+Directus 12.6.1 Core without a licence drops permissions with filters, validation, presets or a field list other than `'*'`. Public therefore has a plain read permission on `fixtures` with fields `'*'`. The `fixture-rules` hook, not a filtered permission, restricts reads to published rows and removes draft meta counts for anyone who is neither an admin nor has admin app access (`accountability.app`). **Any future role given app access sees drafts.** Do not give app access to a role that should see only published fixtures.
+
+The snapshot currently exposes only `id, status, kickoff, team, opponent, title, home_away, venue, score_for, score_against`. Fixtures contain no personal data. Because Public uses `'*'`, any future field is also public on published fixtures; review new fields for public exposure before adding them.
+
+## The preview site
+
+Build the static preview with `VITE_DIRECTUS_URL=https://abarusura-cms.fikia.app`, for example from `frontend/`:
+
+```sh
+VITE_DIRECTUS_URL=https://abarusura-cms.fikia.app npm run build
+```
+
+Without it, the build defaults to localhost and visitors see the fixture error state. A Content-Security-Policy on the preview host must include `https://abarusura-cms.fikia.app` in `connect-src` alongside its existing sources.
+
+The override uses `CORS_ORIGIN: array:https://abarusura-preview.fikia.app` to force a one-element allowlist. In Directus 12.6.1, a plain single-origin string emits that origin's header for every request; the array form omits the header for other origins.
+
+CORS permits only `https://abarusura-preview.fikia.app`. The site uses plain anonymous GET requests, so no SEARCH method or preflight is needed. `CORS_METHODS: GET` advertises GET for any OPTIONS preflight; OPTIONS is handled by the CORS middleware and need not be listed as an allowed request method. Same-origin CMS admin writes are unaffected. CORS is a browser rule, not authorization: other clients can still read published fixtures without an Origin header.
