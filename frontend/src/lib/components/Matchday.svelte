@@ -170,6 +170,7 @@
     cursor: pointer;
   }
   .res { display: block; background: white; color: var(--navy); }
+  .res:focus-visible { outline: 3px solid var(--navy); outline-offset: -3px; }
   .res .tag { color: var(--red); }
   .res .score { font-size: 40px; color: var(--navy); }
   .res small { font-size: 14px; }

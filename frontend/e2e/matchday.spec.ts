@@ -13,6 +13,14 @@ const strip = (page: Page) => page.getByRole('region', { name: 'Matchday', exact
 const seconds = (page: Page) => strip(page).locator('.count div').filter({ hasText: 'SEC' }).locator('b')
 const minutes = (page: Page) => strip(page).locator('.count div').filter({ hasText: 'MIN' }).locator('b')
 
+function luminance(rgb: number[]) {
+  const [r, g, b] = rgb.map((channel) => {
+    const value = channel / 255
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
 async function open(page: Page) {
   await page.goto('/')
 }
@@ -63,6 +71,32 @@ test('links the last results with Abarusura scores first', async ({ page }) => {
   await expect(men).toHaveAttribute('href', '/fixtures')
   await expect(men.locator('.score')).toHaveText('17 - 19')
   await expect(men.getByText('v Kasese, lost', { exact: true })).toBeVisible()
+})
+
+test('keeps result link keyboard focus visible inside each white panel', async ({ page }) => {
+  await stubFixtures(page, rows)
+  await open(page)
+  const pause = strip(page).getByRole('button', { name: 'Pause countdown', exact: true })
+  await expect(pause).toBeVisible()
+  await pause.focus()
+  await expect(strip(page).getByRole('link')).toHaveCount(2)
+  for (const result of await strip(page).getByRole('link').all()) {
+    await page.keyboard.press('Tab')
+    await expect(result).toBeFocused()
+    const outline = await result.evaluate((element) => {
+      const style = getComputedStyle(element)
+      return {
+        color: style.outlineColor,
+        rgb: style.outlineColor.match(/[\d.]+/g)!.map(Number),
+        width: parseFloat(style.outlineWidth),
+        offset: parseFloat(style.outlineOffset),
+      }
+    })
+    expect(outline.color).not.toBe('rgb(255, 255, 255)')
+    expect(outline.width).toBeGreaterThan(0)
+    expect(outline.offset).toBeLessThanOrEqual(-outline.width)
+    expect(1.05 / (luminance(outline.rgb) + 0.05)).toBeGreaterThanOrEqual(3)
+  }
 })
 
 test('shows an academy event when it is the soonest fixture', async ({ page }) => {
@@ -162,6 +196,64 @@ test('pauses and plays the countdown without hiding kickoff', async ({ page }) =
   await expect(pause).toBeVisible()
   await page.clock.runFor(1000)
   await expect(seconds(page)).toHaveText('54')
+})
+
+test('keeps both countdown icons at least 3 to 1 against the composited button', async ({ page }) => {
+  await stubFixtures(page, rows)
+  await open(page)
+  for (const name of ['Pause countdown', 'Play countdown']) {
+    const control = strip(page).getByRole('button', { name, exact: true })
+    await expect(control).toBeVisible()
+    const colors = await control.evaluate((button) => {
+      const style = getComputedStyle(button)
+      const background = style.backgroundColor.match(/[\d.]+/g)!.map(Number)
+      const panel = getComputedStyle(button.closest('.next')!).backgroundColor.match(/[\d.]+/g)!.map(Number)
+      const alpha = background[3] ?? 1
+      return {
+        icon: getComputedStyle(button.querySelector('path')!).fill,
+        background: background.slice(0, 3).map((channel, index) => channel * alpha + panel[index] * (1 - alpha)),
+      }
+    })
+    expect(colors.icon).toBe('rgb(255, 255, 255)')
+    expect(1.05 / (luminance(colors.background) + 0.05)).toBeGreaterThanOrEqual(3)
+    if (name === 'Pause countdown') await control.click()
+  }
+})
+
+test('stores countdown pause and play only in the visit storage key', async ({ page }) => {
+  await stubFixtures(page, rows)
+  await open(page)
+  expect(await page.evaluate(() => localStorage.length)).toBe(0)
+  await strip(page).getByRole('button', { name: 'Pause countdown', exact: true }).click()
+  expect(await page.evaluate(() => sessionStorage.getItem('abar-countdown-paused'))).toBe('true')
+  expect(await page.evaluate(() => localStorage.length)).toBe(0)
+  await strip(page).getByRole('button', { name: 'Play countdown', exact: true }).click()
+  expect(await page.evaluate(() => sessionStorage.getItem('abar-countdown-paused'))).toBe('false')
+  expect(await page.evaluate(() => localStorage.length)).toBe(0)
+})
+
+test('fits the data state at 320px without covering the tag or count numbers', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 })
+  await stubFixtures(page, rows)
+  await open(page)
+  const control = strip(page).getByRole('button', { name: 'Pause countdown', exact: true })
+  await expect(control).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  const controlBox = await control.boundingBox()
+  expect(controlBox).not.toBeNull()
+  const textBoxes = await strip(page).locator('.next').evaluate((panel) => {
+    const tagText = document.createRange()
+    tagText.selectNodeContents(panel.querySelector('.next-tag')!)
+    return [...tagText.getClientRects(), ...Array.from(panel.querySelectorAll('.count b'), (number) => number.getBoundingClientRect())]
+      .map(({ x, y, width, height }) => ({ x, y, width, height }))
+  })
+  expect(textBoxes.length).toBeGreaterThanOrEqual(5)
+  for (const text of textBoxes) {
+    const overlaps = controlBox!.x < text.x + text.width && controlBox!.x + controlBox!.width > text.x
+      && controlBox!.y < text.y + text.height && controlBox!.y + controlBox!.height > text.y
+    expect(overlaps).toBe(false)
+  }
 })
 
 test('keeps a paused countdown across reloads in the same visit', async ({ page }) => {
