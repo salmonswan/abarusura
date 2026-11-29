@@ -1,5 +1,6 @@
 <script lang="ts">
   import PageHeader from '../../lib/components/PageHeader.svelte'
+  import Story from '../../lib/components/Story.svelte'
 </script>
 
 <svelte:head>
@@ -7,3 +8,4 @@
 </svelte:head>
 
 <PageHeader kicker="SINCE 2025" title="Our story" />
+<Story />
