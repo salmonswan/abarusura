@@ -14,5 +14,8 @@ standards:
 - id: wcag-2.2-aa
   reason: has public-facing screens
 
-# overrides:
-#   OWASP-A01: {type: test, ref: e2e/permission-refused.spec.ts}
+overrides:
+  OWASP-A01: {type: test, ref: frontend/e2e/directus-access.spec.ts}
+  ASVS-V8.2.1: {type: test, ref: frontend/e2e/directus-access.spec.ts}
+  ASVS-V8.2.3: {type: test, ref: frontend/e2e/directus-access.spec.ts}
+  ASVS-V3.4.2: {type: test, ref: frontend/e2e/directus-access.spec.ts}
