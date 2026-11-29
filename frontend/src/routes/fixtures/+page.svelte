@@ -1,5 +1,6 @@
 <script lang="ts">
   import PageHeader from '../../lib/components/PageHeader.svelte'
+  import FixtureList from '../../lib/components/FixtureList.svelte'
 </script>
 
 <svelte:head>
@@ -7,3 +8,4 @@
 </svelte:head>
 
 <PageHeader kicker="SEASON 2026/27" title="Fixtures and results" />
+<FixtureList />
