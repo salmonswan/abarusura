@@ -29,6 +29,14 @@ test.beforeEach(async ({ page, javaScriptEnabled }) => {
   }
 })
 
+test('preserves compact fixture tab typography', async ({ page }) => {
+  await stubFixtures(page, rows)
+  await page.goto('/fixtures')
+  for (const name of ['All', 'Men', 'Women', 'Academy']) {
+    await expect(tab(page, name)).toHaveCSS('font-size', '14px')
+  }
+})
+
 test('orders months and rows with Hoima dates and home side first', async ({ page }) => {
   await stubFixtures(page, rows)
   await page.goto('/fixtures')

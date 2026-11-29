@@ -118,6 +118,7 @@
     padding: 12px 18px;
     font: inherit;
     font-weight: 700;
+    font-size: 14px;
     color: var(--mist);
     background: transparent;
     border: 0;
