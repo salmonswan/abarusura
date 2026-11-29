@@ -35,8 +35,8 @@ test('pause is a text-free target in the bottom-right quarter of the photo', asy
   const openingBox = await page.locator('.opening').boundingBox()
   const pauseBox = await pause.boundingBox()
   if (!openingBox || !pauseBox) throw new Error('Missing opening or Pause bounding box')
-  expect.soft(pauseBox.width).toBeGreaterThanOrEqual(24)
-  expect.soft(pauseBox.height).toBeGreaterThanOrEqual(24)
+  expect.soft(Math.abs(pauseBox.width - 40)).toBeLessThanOrEqual(1)
+  expect.soft(Math.abs(pauseBox.height - 40)).toBeLessThanOrEqual(1)
   expect.soft(pauseBox.x).toBeGreaterThanOrEqual(openingBox.x + openingBox.width / 2)
   expect.soft(pauseBox.y).toBeGreaterThanOrEqual(openingBox.y + openingBox.height / 2)
   expect.soft(pauseBox.x + pauseBox.width).toBeLessThanOrEqual(openingBox.x + openingBox.width)
@@ -46,6 +46,46 @@ test('pause is a text-free target in the bottom-right quarter of the photo', asy
   const play = page.getByRole('button', { name: 'Play', exact: true })
   await expect(play).toBeVisible()
   expect.soft((await play.textContent())?.trim()).toBe('')
+})
+
+for (const interaction of ['hover', 'keyboard focus'] as const) {
+  test(`pause border is quieter at rest than on ${interaction}`, async ({ page }) => {
+    await page.goto('/')
+    const pause = page.getByRole('button', { name: 'Pause', exact: true })
+    await expect(pause).toBeVisible()
+    await page.mouse.move(0, 0)
+    await expect(pause).toHaveCSS('border-top-color', 'rgba(255, 255, 255, 0.5)')
+    await expect.soft(pause).toHaveCSS('opacity', '1')
+
+    if (interaction === 'hover') {
+      await pause.hover()
+    } else {
+      await page.locator('.opening').getByRole('link', { name: 'Our story', exact: true }).focus()
+      await page.keyboard.press('Tab')
+      await expect(pause).toBeFocused()
+    }
+    await expect.soft(pause).toHaveCSS('border-top-color', 'rgb(255, 255, 255)')
+    await expect.soft(pause).toHaveCSS('opacity', '1')
+  })
+}
+
+test('pause icon stays opaque with at least 3:1 contrast over a white photo', async ({ page }) => {
+  await page.goto('/')
+  const pause = page.getByRole('button', { name: 'Pause', exact: true })
+  await expect(pause).toBeVisible()
+  await expect.soft(pause).toHaveCSS('opacity', '1')
+  await expect.soft(pause.locator('svg')).toHaveCSS('opacity', '1')
+  await expect.soft(pause.locator('path')).toHaveCSS('fill', 'rgb(255, 255, 255)')
+  const background = await pause.evaluate((button) => getComputedStyle(button).backgroundColor)
+  const channels = background.match(/[\d.]+/g)?.map(Number)
+  if (!channels || channels.length < 3) throw new Error(`Unexpected background: ${background}`)
+  const alpha = channels[3] ?? 1
+  const linear = channels.slice(0, 3).map((channel) => {
+    const srgb = (channel * alpha + 255 * (1 - alpha)) / 255
+    return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4
+  })
+  const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+  expect(1.05 / (luminance + 0.05)).toBeGreaterThanOrEqual(3)
 })
 
 test('pause saves the flag and stops photos, zoom and the bar', async ({ page }) => {

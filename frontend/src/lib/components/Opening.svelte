@@ -195,15 +195,14 @@
     padding: 0;
     border: 1px solid rgb(255 255 255 / 50%);
     border-radius: 50%;
-    background: rgb(12 20 50 / 60%);
+    background: rgb(12 20 50 / 80%);
     color: var(--white);
     cursor: pointer;
-    opacity: 0.75;
   }
 
   .toggle:hover,
   .toggle:focus-visible {
-    opacity: 1;
+    border-color: var(--white);
   }
 
   @keyframes photo-fade-in {
