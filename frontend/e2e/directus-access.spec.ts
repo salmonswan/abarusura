@@ -81,10 +81,94 @@ test('public reads only published fixtures', async ({ request }) => {
     expect(rows.map((row) => row.id)).not.toContain(draftId)
     expect((await request.get(`${base}/items/fixtures/${draftId}`)).status()).toBe(403)
     const allowed = ['id', 'status', 'kickoff', 'team', 'opponent', 'title', 'home_away', 'venue', 'score_for', 'score_against']
-    for (const key of Object.keys(rows.find((row) => row.id === publishedId)!)) expect(allowed).toContain(key)
+    expect(Object.keys(rows.find((row) => row.id === publishedId)!).sort()).toEqual(allowed.sort())
     const drafts = await request.get(`${base}/items/fixtures?filter[status][_eq]=draft`)
     expect(drafts.status()).toBe(200)
     expect((await drafts.json()).data).toEqual([])
+  } finally { await cleanup(request) }
+})
+
+test('public metadata cannot probe drafts through GET or SEARCH', async ({ request }) => {
+  try {
+    const secret = `Draft-${randomBytes(12).toString('hex')}`
+    const draft = await createFixture(request, admin, fixture({
+      status: 'draft', opponent: secret, venue: secret, title: secret,
+      score_for: 987654, score_against: 987653,
+    }))
+    expect(draft.status()).toBe(200)
+    const bracketQuery = await request.get(`${base}/items/fixtures?limit=0&meta=total_count,filter_count&filter[status][_eq]=draft`)
+    expect(bracketQuery.status()).toBe(200)
+    expect.soft((await bracketQuery.json()).meta, 'Bracket filter metadata must not expose drafts').toBeUndefined()
+    const filters = [
+      { status: { _eq: 'draft' } }, { opponent: { _eq: secret } },
+      { venue: { _eq: secret } }, { title: { _eq: secret } },
+      { score_for: { _eq: 987654 } }, { score_against: { _eq: 987653 } },
+    ]
+    for (const method of ['GET', 'SEARCH']) {
+      const probe = async (filter: Record<string, unknown>) => {
+        const query = { limit: 0, meta: 'total_count,filter_count', filter }
+        const response = method === 'GET'
+          ? await request.get(`${base}/items/fixtures?${new URLSearchParams({
+            limit: '0', meta: query.meta, filter: JSON.stringify(filter),
+          })}`)
+          : await request.fetch(`${base}/items/fixtures`, { method, data: { query } })
+        expect(response.status()).toBe(200)
+        const body = await response.json()
+        expect(body.data).toEqual([])
+        return body.meta as { total_count?: number; filter_count?: number } | undefined
+      }
+      const unmatched = await probe({ opponent: { _eq: `Unmatched-${secret}` } })
+      for (const filter of filters) {
+        const meta = await probe(filter)
+        expect.soft(meta?.filter_count, `${method} ${JSON.stringify(filter)}`).toBe(unmatched?.filter_count)
+        expect.soft(meta?.total_count, `${method} total count must exclude the sole draft`).toBeUndefined()
+      }
+    }
+  } finally { await cleanup(request) }
+})
+
+test('public GraphQL listings and aggregate counts exclude drafts', async ({ request }) => {
+  try {
+    const published = await createFixture(request, admin)
+    expect(published.status()).toBe(200)
+    const publishedId = (await published.json()).data.id
+    const draft = await createFixture(request, admin, fixture({ status: 'draft' }))
+    expect(draft.status()).toBe(200)
+    const draftId = (await draft.json()).data.id
+    const response = await request.post(`${base}/graphql`, { data: { query: `{
+      fixtures(filter: { id: { _in: [${publishedId}, ${draftId}] } }) { id status }
+      fixtures_aggregated(filter: { id: { _in: [${publishedId}, ${draftId}] } }) { count { id } }
+      drafts: fixtures_aggregated(filter: { status: { _eq: "draft" } }) { count { id } }
+    }` } })
+    expect(response.status()).toBe(200)
+    const body = await response.json()
+    expect(body.errors).toBeUndefined()
+    expect(body.data.fixtures).toEqual([{ id: String(publishedId), status: 'published' }])
+    expect(Number(body.data.fixtures_aggregated[0].count.id)).toBe(1)
+    expect(Number(body.data.drafts[0].count.id)).toBe(0)
+  } finally { await cleanup(request) }
+})
+
+test('a user without a role cannot read drafts', async ({ request }) => {
+  try {
+    const published = await createFixture(request, admin)
+    expect(published.status()).toBe(200)
+    const publishedId = (await published.json()).data.id
+    const draft = await createFixture(request, admin, fixture({ status: 'draft' }))
+    expect(draft.status()).toBe(200)
+    const draftId = (await draft.json()).data.id
+    const email = `roleless-${randomBytes(12).toString('hex')}@example.org`
+    const password = randomBytes(24).toString('hex')
+    const user = await request.post(`${base}/users`, { headers: headers(admin), data: { email, password, role: null } })
+    expect(user.status()).toBe(200)
+    userIds.add((await user.json()).data.id)
+    const token = await login(request, email, password)
+    const response = await request.get(`${base}/items/fixtures?limit=-1`, { headers: headers(token) })
+    expect(response.status()).toBe(200)
+    const ids = (await response.json()).data.map((row: { id: number }) => row.id)
+    expect(ids).toContain(publishedId)
+    expect(ids).not.toContain(draftId)
+    expect((await request.get(`${base}/items/fixtures/${draftId}`, { headers: headers(token) })).status()).toBe(403)
   } finally { await cleanup(request) }
 })
 

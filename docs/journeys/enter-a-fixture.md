@@ -7,6 +7,7 @@ Steps:
 Expect: The published fixture shows on the site as the next fixture and on Fixtures. With scores it shows as a result. A draft fixture never shows on the site.
 Failure paths:
 - Not signed in: the fixtures can be read on the site but not created, changed or deleted.
+- A visitor or an account without admin app access: only published fixtures are readable, including GraphQL lists and aggregate counts. Fixture GET and SEARCH responses omit count metadata so filters cannot probe drafts.
 - Staff account: it can change fixtures but cannot see other users or change settings.
 - A men's or women's fixture with no opponent: Directus refuses it and says the opponent is needed.
 - A request from a site that is not the preview: the browser refuses it (CORS).

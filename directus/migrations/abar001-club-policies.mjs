@@ -10,8 +10,9 @@ export async function up(knex) {
   await knex.transaction(async (trx) => {
     const publicId = await publicPolicy(trx)
     await trx('directus_permissions').where({ policy: publicId, collection: 'fixtures' }).delete()
-    // Core Directus supports plain permissions only. The fixture-rules hook
-    // limits anonymous queries to published rows. These ten fields hold no secrets.
+    // Core 12.6.1 treats any field list other than '*' as a custom rule and
+    // drops it without a licence. The snapshot is the field list, guarded by
+    // the access spec. The fixture-rules hook limits non-staff to published rows.
     await trx('directus_permissions').insert({
       policy: publicId,
       collection: 'fixtures',
