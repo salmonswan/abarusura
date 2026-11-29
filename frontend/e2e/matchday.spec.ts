@@ -1,0 +1,231 @@
+/// <reference lib="es2024.promise" />
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+import { fixture, stubFixtures } from './support/fixtures-stub'
+
+const now = new Date('2026-12-03T10:00:00Z')
+const rows = [
+  fixture({ venue: 'Sir Tito Winyi Stadium, Kiryatete' }),
+  fixture({ id: 2, team: 'women', kickoff: '2026-11-15T11:00:00Z', opponent: 'Masindi', home_away: 'away', score_for: 24, score_against: 12 }),
+  fixture({ id: 3, kickoff: '2026-11-08T11:00:00Z', opponent: 'Kasese', home_away: 'away', score_for: 17, score_against: 19 }),
+]
+const strip = (page: Page) => page.getByRole('region', { name: 'Matchday', exact: true })
+const seconds = (page: Page) => strip(page).locator('.count div').filter({ hasText: 'SEC' }).locator('b')
+const minutes = (page: Page) => strip(page).locator('.count div').filter({ hasText: 'MIN' }).locator('b')
+
+async function open(page: Page) {
+  await page.goto('/')
+}
+
+test.beforeEach(async ({ page, javaScriptEnabled }) => {
+  await page.route('**/images/*.jpg', (route) => route.fulfill({ status: 404, body: '' }))
+  if (javaScriptEnabled !== false) {
+    await page.clock.install({ time: now })
+    await page.clock.pauseAt(now)
+  }
+})
+
+test('shows the next fixture with Hoima kickoff and a quiet countdown', async ({ page }) => {
+  await stubFixtures(page, rows)
+  await open(page)
+  const matchday = strip(page)
+  await expect(matchday.getByText('NEXT FIXTURE · MEN', { exact: true })).toBeVisible()
+  await expect(matchday.getByText('Abarusura v Fort Portal', { exact: true })).toBeVisible()
+  await expect(matchday.locator('time')).toHaveText('Sun 6 Dec, 14:00')
+  await expect(matchday.locator('time')).toHaveAttribute('datetime', '2026-12-06T11:00:00Z')
+  await expect(matchday.getByText('Sir Tito Winyi Stadium, Kiryatete')).toBeVisible()
+  await expect(matchday.locator('.count')).toHaveAttribute('aria-live', 'off')
+  await expect(matchday.locator('.count b')).toHaveText(['3', '1', '0', '00'])
+  await expect(matchday.locator('.panels')).not.toHaveAttribute('aria-busy', 'true')
+})
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`counts each second with reduced motion ${reducedMotion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion })
+    await stubFixtures(page, rows)
+    await open(page)
+    await expect(strip(page).getByRole('button', { name: 'Pause countdown', exact: true })).toBeVisible()
+    await expect(seconds(page)).toHaveText('00')
+    await page.clock.runFor(1000)
+    await expect(seconds(page)).toHaveText('59')
+    await expect(minutes(page)).toHaveText('59')
+  })
+}
+
+test('links the last results with Abarusura scores first', async ({ page }) => {
+  await stubFixtures(page, rows)
+  await open(page)
+  const women = strip(page).getByRole('link').filter({ hasText: 'LAST RESULT · WOMEN' })
+  await expect(women).toHaveAttribute('href', '/fixtures')
+  await expect(women.locator('.score')).toHaveText('24 - 12')
+  await expect(women.getByText('v Masindi, won', { exact: true })).toBeVisible()
+  const men = strip(page).getByRole('link').filter({ hasText: 'LAST RESULT · MEN' })
+  await expect(men).toHaveAttribute('href', '/fixtures')
+  await expect(men.locator('.score')).toHaveText('17 - 19')
+  await expect(men.getByText('v Kasese, lost', { exact: true })).toBeVisible()
+})
+
+test('shows an academy event when it is the soonest fixture', async ({ page }) => {
+  await stubFixtures(page, [...rows, fixture({ id: 4, kickoff: '2026-12-05T10:00:00Z', team: 'academy', title: 'Hoima Schools 7s', opponent: null })])
+  await open(page)
+  await expect(strip(page).getByText('NEXT FIXTURE · ACADEMY')).toBeVisible()
+  await expect(strip(page).getByText('Hoima Schools 7s')).toBeVisible()
+  await expect(strip(page).getByText('Abarusura v Fort Portal')).toHaveCount(0)
+})
+
+test('keeps empty panels honest and unlinked', async ({ page }) => {
+  await stubFixtures(page, [])
+  await open(page)
+  await expect(strip(page).getByText('No fixture set yet', { exact: true })).toHaveCount(1)
+  await expect(strip(page).getByText('No result yet', { exact: true })).toHaveCount(2)
+  await expect(page.getByText('No fixtures yet', { exact: true })).toHaveCount(0)
+  await expect(strip(page).getByRole('link')).toHaveCount(0)
+  await expect(strip(page).getByRole('button', { name: /countdown/ })).toHaveCount(0)
+})
+
+test('retries a failed request and shows fixtures', async ({ page }) => {
+  await stubFixtures(page, ['error', rows])
+  await open(page)
+  await expect(strip(page).getByText('The fixtures could not load.')).toBeVisible()
+  await expect(strip(page).getByRole('button', { name: /countdown/ })).toHaveCount(0)
+  await strip(page).getByRole('button', { name: 'Retry', exact: true }).click()
+  await expect(strip(page).getByText('Abarusura v Fort Portal')).toBeVisible()
+  await expect(strip(page).getByRole('button', { name: 'Retry' })).toHaveCount(0)
+})
+
+test('treats no answer after ten seconds as an error', async ({ page }) => {
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>()
+  const requests = await stubFixtures(page, { rows, gate })
+  try {
+    await open(page)
+    await expect.poll(() => requests.count).toBe(1)
+    await expect(strip(page).getByText('Loading fixtures')).toBeVisible()
+    await expect(strip(page).locator('.panels')).toHaveAttribute('aria-busy', 'true')
+    await expect(strip(page).getByRole('button', { name: /countdown/ })).toHaveCount(0)
+    await page.clock.runFor(9999)
+    await expect(strip(page).getByText('Loading fixtures')).toBeVisible()
+    await page.clock.runFor(1)
+    await expect(strip(page).getByText('The fixtures could not load.')).toBeVisible()
+    await expect(strip(page).locator('.panels')).not.toHaveAttribute('aria-busy', 'true')
+  } finally {
+    release()
+  }
+})
+
+test('shows loading until the delayed answer arrives', async ({ page }) => {
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>()
+  await stubFixtures(page, { rows, gate })
+  try {
+    await open(page)
+    await expect(strip(page).getByText('Loading fixtures')).toBeVisible()
+    await expect(strip(page).locator('.panels')).toHaveAttribute('aria-busy', 'true')
+  } finally {
+    release()
+  }
+  await expect(strip(page).getByText('Abarusura v Fort Portal')).toBeVisible()
+})
+
+test('fetches once at kickoff and replaces the next fixture', async ({ page }) => {
+  const imminent = fixture({ kickoff: '2026-12-03T10:00:02Z', opponent: 'Mbarara' })
+  const requests = await stubFixtures(page, [[imminent, ...rows], rows])
+  await open(page)
+  await expect(strip(page).getByText('Abarusura v Mbarara')).toBeVisible()
+  await page.clock.runFor(2000)
+  await expect.poll(() => requests.count).toBe(2)
+  await expect(strip(page).getByText('Abarusura v Fort Portal')).toBeVisible()
+  await page.clock.runFor(1000)
+  expect(requests.count).toBe(2)
+})
+
+test('pauses and plays the countdown without hiding kickoff', async ({ page }) => {
+  await stubFixtures(page, rows)
+  await open(page)
+  const next = strip(page).locator('.next')
+  const pause = next.getByRole('button', { name: 'Pause countdown', exact: true })
+  await expect(pause).toBeVisible()
+  await expect(pause).not.toHaveAttribute('aria-pressed')
+  const panelBox = await next.boundingBox()
+  const controlBox = await pause.boundingBox()
+  expect(controlBox!.width).toBe(40)
+  expect(controlBox!.height).toBe(40)
+  expect(controlBox!.x).toBeGreaterThanOrEqual(panelBox!.x)
+  expect(controlBox!.y).toBeGreaterThanOrEqual(panelBox!.y)
+  expect(controlBox!.x + controlBox!.width).toBeLessThanOrEqual(panelBox!.x + panelBox!.width)
+  expect(controlBox!.y + controlBox!.height).toBeLessThanOrEqual(panelBox!.y + panelBox!.height)
+  await pause.click()
+  await expect(next.getByRole('button', { name: 'Play countdown', exact: true })).toBeVisible()
+  const frozen = await seconds(page).textContent()
+  await page.clock.runFor(5000)
+  await expect(seconds(page)).toHaveText(frozen!)
+  await expect(next.locator('time')).toHaveText('Sun 6 Dec, 14:00')
+  await next.getByRole('button', { name: 'Play countdown', exact: true }).click()
+  await expect(pause).toBeVisible()
+  await page.clock.runFor(1000)
+  await expect(seconds(page)).toHaveText('54')
+})
+
+test('keeps a paused countdown across reloads in the same visit', async ({ page }) => {
+  await stubFixtures(page, rows)
+  await open(page)
+  await strip(page).getByRole('button', { name: 'Pause countdown' }).click()
+  await page.clock.resume()
+  await page.reload()
+  await expect(strip(page).getByRole('button', { name: 'Play countdown' })).toBeVisible()
+  const frozen = await seconds(page).textContent()
+  await page.clock.runFor(5000)
+  await expect(seconds(page)).toHaveText(frozen!)
+})
+
+test('waits to refetch a passed kickoff until countdown play', async ({ page }) => {
+  const imminent = fixture({ kickoff: '2026-12-03T10:00:02Z', opponent: 'Mbarara' })
+  const requests = await stubFixtures(page, [[imminent, ...rows], rows])
+  await open(page)
+  await strip(page).getByRole('button', { name: 'Pause countdown' }).click()
+  await page.clock.runFor(5000)
+  expect(requests.count).toBe(1)
+  await expect(strip(page).getByText('Abarusura v Mbarara')).toBeVisible()
+  await strip(page).getByRole('button', { name: 'Play countdown' }).click()
+  await expect(strip(page).getByText('Abarusura v Fort Portal')).toBeVisible()
+  expect(requests.count).toBe(2)
+})
+
+test('keeps countdown controls working when storage fails', async ({ page }) => {
+  await page.addInitScript(() => {
+    Storage.prototype.getItem = () => { throw new Error('Storage unavailable') }
+    Storage.prototype.setItem = () => { throw new Error('Storage unavailable') }
+  })
+  await stubFixtures(page, rows)
+  await open(page)
+  await strip(page).getByRole('button', { name: 'Pause countdown' }).click()
+  await expect(strip(page).getByRole('button', { name: 'Play countdown' })).toBeVisible()
+  await strip(page).getByRole('button', { name: 'Play countdown' }).click()
+  await page.clock.runFor(1000)
+  await expect(seconds(page)).toHaveText('59')
+})
+
+test.describe('with scripts off', () => {
+  test.use({ javaScriptEnabled: false })
+  test('prerenders loading and explains how to see fixtures', async ({ page }) => {
+    const requests = await stubFixtures(page, rows)
+    await page.goto('/')
+    await expect(strip(page).locator('noscript p')).toBeVisible()
+    await expect(strip(page).locator('noscript p')).toHaveText('Turn on JavaScript to see fixtures.')
+    await expect(strip(page).getByText('Loading fixtures')).toBeVisible()
+    await expect(strip(page).locator('.panels')).toHaveAttribute('aria-busy', 'true')
+    await expect(strip(page).getByRole('button', { name: /countdown/ })).toHaveCount(0)
+    expect(requests.count).toBe(0)
+  })
+})
+
+for (const state of ['data', 'empty', 'error'] as const) {
+  test(`matchday ${state} state meets WCAG AA`, async ({ page }) => {
+    await stubFixtures(page, state === 'data' ? rows : state === 'empty' ? [] : 'error')
+    await open(page)
+    await expect(strip(page).getByText(state === 'data' ? 'Abarusura v Fort Portal' : state === 'empty' ? 'No fixture set yet' : 'The fixtures could not load.', { exact: true })).toBeVisible()
+    await page.clock.resume()
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze()
+    expect(violations).toEqual([])
+  })
+}
