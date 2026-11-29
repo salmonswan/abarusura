@@ -34,6 +34,23 @@ test('story chapters and training invitation follow reading order', async ({ pag
   await axe(page)
 })
 
+test('page header kicker stays unique and the end band keeps readable kicker typography', async ({ page }) => {
+  await page.goto('/story')
+  await expect(page.locator('.kicker')).toHaveCount(1)
+  await expect(page.locator('.kicker')).toHaveText('SINCE 2025')
+  const band = page.getByRole('region', { name: 'Run with the warriors' })
+  const kicker = band.getByText('TRY LINE', { exact: true })
+  await expect(kicker).toBeVisible()
+  await expect(band).toHaveCSS('background-color', 'rgb(230, 37, 41)')
+  await expect(kicker).toHaveCSS('color', 'rgb(255, 255, 255)')
+  await expect(kicker).toHaveCSS('font-size', '13px')
+  await expect(kicker).toHaveCSS('font-weight', '700')
+  await expect(kicker).toHaveCSS('letter-spacing', '3.25px')
+  await expect(kicker).toHaveCSS('text-transform', 'uppercase')
+  await expect(kicker).toHaveCSS('line-height', '20.8px')
+  await axe(page)
+})
+
 test('scroll selects each chapter and its picture and advances the ball', async ({ page }) => {
   await page.goto('/story')
   let previous = -1

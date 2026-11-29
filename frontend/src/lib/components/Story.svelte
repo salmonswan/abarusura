@@ -100,7 +100,7 @@
   </div>
 </div>
 <section class="tryline" aria-labelledby="tryline-heading">
-  <p class="kicker">TRY LINE</p>
+  <p class="band-kicker">TRY LINE</p>
   <h2 id="tryline-heading">Run with the warriors</h2>
   <a class="btn" href="/fixtures">Come to training</a>
 </section>
@@ -228,7 +228,15 @@
     background: var(--red);
   }
 
-  .tryline .kicker { color: var(--white); margin: 0 0 12px; }
+  .band-kicker {
+    color: var(--white);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    line-height: 1.6;
+    margin: 0 0 12px;
+  }
   .tryline h2 { font-size: clamp(32px, 5vw, 46px); margin: 0 0 24px; }
   .tryline .btn { background: var(--white); color: var(--navy); }
 
