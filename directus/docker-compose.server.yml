@@ -1,0 +1,16 @@
+services:
+  db:
+    restart: unless-stopped
+
+  directus:
+    restart: unless-stopped
+    # The base file binds 127.0.0.1:${DIRECTUS_PORT:-8065}:8055.
+    # Do not add ports here: Compose would append them to the base ports.
+    environment:
+      PUBLIC_URL: https://abarusura-cms.fikia.app
+      CORS_ENABLED: "true"
+      # Force an array: a plain single-origin string emits a header for every origin.
+      CORS_ORIGIN: array:https://abarusura-preview.fikia.app
+      CORS_METHODS: GET
+      RATE_LIMITER_ENABLED: "true"
+      RATE_LIMITER_STORE: memory
