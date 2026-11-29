@@ -12,6 +12,7 @@ function needsOpponent(row) {
 }
 
 function isStaff(accountability) {
+  // Staff means admin or app access. Future roles with app access also see drafts.
   return accountability?.admin === true || accountability?.app === true
 }
 
@@ -19,8 +20,10 @@ export default ({ filter, init }) => {
   // This runs after authentication and query sanitizing, before the core routes.
   // MetaService counts bypass items.query, and total_count ignores its filter.
   init('routes.before', ({ app }) => {
-    app.use('/items/fixtures', (req, _res, next) => {
-      if (!isStaff(req.accountability)) {
+    // The core /items mount consumes an optional slash, so /items//fixtures also resolves.
+    // Match decoded collection params rather than a raw, percent-encoded fixture path.
+    app.use(['/items/:collection', '/items//:collection'], (req, _res, next) => {
+      if (req.params.collection === 'fixtures' && !isStaff(req.accountability)) {
         // The global sanitizer freezes its query. Replace rather than mutate it.
         const { meta: _meta, ...query } = req.sanitizedQuery
         req.sanitizedQuery = query

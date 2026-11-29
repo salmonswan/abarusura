@@ -127,6 +127,34 @@ test('public metadata cannot probe drafts through GET or SEARCH', async ({ reque
   } finally { await cleanup(request) }
 })
 
+test('public metadata cannot probe drafts through equivalent collection routes', async ({ request }) => {
+  try {
+    const secret = `Draft-${randomBytes(12).toString('hex')}`
+    const draft = await createFixture(request, admin, fixture({ status: 'draft', opponent: secret }))
+    expect(draft.status()).toBe(200)
+    // Directus also resolves a trailing slash, an uppercase items mount and a doubled slash.
+    for (const path of ['/items/fixtur%65s', '/items/%66ixtures', '/items/fixtures/', '/ITEMS/fixtures', '/items//fixtures']) {
+      for (const transport of ['GET', 'SEARCH URL', 'SEARCH body']) {
+        const probe = async (opponent: string) => {
+          const query = { limit: 0, meta: 'filter_count', filter: { opponent: { _eq: opponent } } }
+          const url = `${base}${path}?${new URLSearchParams({
+            limit: '0', meta: query.meta, filter: JSON.stringify(query.filter),
+          })}`
+          const response = transport === 'SEARCH body'
+            ? await request.fetch(`${base}${path}`, { method: 'SEARCH', data: { query } })
+            : await request.fetch(url, { method: transport === 'GET' ? 'GET' : 'SEARCH', data: {} })
+          expect(response.status()).toBe(200)
+          const body = await response.json()
+          expect(body.data).toEqual([])
+          return body.meta?.filter_count as number | undefined
+        }
+        const unmatched = await probe(`Unmatched-${secret}`)
+        expect.soft(await probe(secret), `${transport} ${path}: draft matches must be indistinguishable from non-matches`).toBe(unmatched)
+      }
+    }
+  } finally { await cleanup(request) }
+})
+
 test('public GraphQL listings and aggregate counts exclude drafts', async ({ request }) => {
   try {
     const published = await createFixture(request, admin)
