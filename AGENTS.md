@@ -2,7 +2,7 @@
 
 ## What this is
 
-The public website of Abarusura RFC, a community rugby club. It is a static SvelteKit site in `frontend/` that reads fixtures from a Directus 12.6.1 + Postgres CMS in `directus/` (Docker). Club staff edit content in the Directus admin. Visitors are mostly on phones with slow or costly data.
+The public website of Abarusura RFC, a community rugby club. It is a static SvelteKit site in `frontend/` that reads fixtures from a Directus 12.7.0 + Postgres CMS in `directus/` (Docker). Club staff edit content in the Directus admin. Visitors are mostly on phones with slow or costly data.
 
 ## Commands
 

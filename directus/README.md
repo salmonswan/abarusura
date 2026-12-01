@@ -1,6 +1,6 @@
 # Directus
 
-Directus 12.6.1 and Postgres run from the files in this directory. Fixture rows are not seeded. Run Compose commands from this directory unless shown otherwise.
+Directus 12.7.0 and Postgres run from the files in this directory. Fixture rows are not seeded. Run Compose commands from this directory unless shown otherwise.
 
 ## Laptop and CI
 
@@ -127,7 +127,7 @@ ASVS V8.1.1 and V8.1.2:
 | Admin | Full administration, including draft fixtures. |
 | Everyone, including admin | A men's or women's fixture needs a nonblank opponent. The `fixture-rules` hook enforces this on create and update. Academy events may omit it. |
 
-Directus 12.6.1 Core without a licence drops permissions with filters, validation, presets or a field list other than `'*'`. Public therefore has a plain read permission on `fixtures` with fields `'*'`. The `fixture-rules` hook, not a filtered permission, restricts reads to published rows and removes draft meta counts for anyone who is neither an admin nor has admin app access (`accountability.app`). **Any future role given app access sees drafts.** Do not give app access to a role that should see only published fixtures.
+Directus Core without a licence (checked on 12.7.0) drops permissions with filters, validation, presets or a field list other than `'*'`. Public therefore has a plain read permission on `fixtures` with fields `'*'`. The `fixture-rules` hook, not a filtered permission, restricts reads to published rows and removes draft meta counts for anyone who is neither an admin nor has admin app access (`accountability.app`). **Any future role given app access sees drafts.** Do not give app access to a role that should see only published fixtures.
 
 The snapshot currently exposes only `id, status, kickoff, team, opponent, title, home_away, venue, score_for, score_against`. Fixtures contain no personal data. Because Public uses `'*'`, any future field is also public on published fixtures; review new fields for public exposure before adding them.
 
@@ -141,6 +141,6 @@ VITE_DIRECTUS_URL=https://abarusura-cms.fikia.app npm run build
 
 Without it, the build defaults to localhost and visitors see the fixture error state. A Content-Security-Policy on the preview host must include `https://abarusura-cms.fikia.app` in `connect-src` alongside its existing sources.
 
-The override uses `CORS_ORIGIN: array:https://abarusura-preview.fikia.app` to force a one-element allowlist. In Directus 12.6.1, a plain single-origin string emits that origin's header for every request; the array form omits the header for other origins.
+The override uses `CORS_ORIGIN: array:https://abarusura-preview.fikia.app` to force a one-element allowlist. In Directus 12.7.0 (checked), a plain single-origin string emits that origin's header for every request; the array form omits the header for other origins.
 
 CORS permits only `https://abarusura-preview.fikia.app`. The site uses plain anonymous GET requests, so no SEARCH method or preflight is needed. `CORS_METHODS: GET` advertises GET for any OPTIONS preflight; OPTIONS is handled by the CORS middleware and need not be listed as an allowed request method. Same-origin CMS admin writes are unaffected. CORS is a browser rule, not authorization: other clients can still read published fixtures without an Origin header.
