@@ -1,37 +1,29 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { loadFixtures } from '../fixtures-api'
-  import { byMonth, hoimaDay, hoimaTime, homeAwayLabel, matchLine, pill, teamLabel, type Fixture, type Team } from '../fixtures'
+  import { byMonth, hoimaDay, hoimaTime, homeAwayLabel, matchLine, pill, teamLabel, type Fixture } from '../fixtures'
+  import { emptyMessage as emptyMessageFor, filterByTeam, fixtureTabs as tabs, refreshFixtures, type FixturePatch, type RequestState } from '../fixture-list'
   import { nextTab } from '../tabs'
 
-  const tabs: { label: string; team: Team | null }[] = [
-    { label: 'All', team: null },
-    { label: 'Men', team: 'men' },
-    { label: 'Women', team: 'women' },
-    { label: 'Academy', team: 'academy' },
-  ]
   let selected = $state(0)
   let rows = $state<Fixture[]>([])
   let now = $state(0)
-  let requestState = $state<'loading' | 'ready' | 'error'>('loading')
+  let requestState = $state<RequestState>('loading')
   let mounted = false
   let tablist: HTMLDivElement
   let region: HTMLElement
   const team = $derived(tabs[selected].team)
-  const groups = $derived(byMonth(team === null ? rows : rows.filter((row) => row.team === team), now))
-  const emptyMessage = $derived(rows.length === 0 || team === null ? 'No fixtures yet' : `No ${team === 'academy' ? 'academy' : `${team}'s`} fixtures yet`)
+  const groups = $derived(byMonth(filterByTeam(rows, team), now))
+  const emptyMessage = $derived(emptyMessageFor(rows, team))
 
-  async function refresh() {
-    requestState = 'loading'
-    try {
-      const answer = await loadFixtures()
-      if (!mounted) return
-      rows = answer
-      now = Date.now()
-      requestState = 'ready'
-    } catch {
-      if (mounted) requestState = 'error'
-    }
+  function apply(patch: FixturePatch) {
+    if (patch.rows !== undefined) rows = patch.rows
+    if (patch.now !== undefined) now = patch.now
+    if (patch.requestState !== undefined) requestState = patch.requestState
+  }
+
+  function refresh() {
+    return refreshFixtures(() => loadFixtures(), () => mounted, apply)
   }
 
   function retry() {
