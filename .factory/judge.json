@@ -1,0 +1,57 @@
+{
+  "$comment": "Factory judge config for Abarusura. Read from the BASE branch only. Paths are from the repo root unless they are commands, which run in app_dir.",
+  "app_dir": "frontend",
+  "node_version_file": "frontend/.nvmrc",
+  "install": "npm ci",
+  "setup": [
+    "npx playwright install --with-deps chromium"
+  ],
+  "commands": [
+    {
+      "key": "build",
+      "run": "npm run build"
+    },
+    {
+      "key": "lint",
+      "run": "npm run lint"
+    },
+    {
+      "key": "unit",
+      "run": "npx vitest run --reporter=default --reporter=junit --outputFile.junit=../results/junit-unit.xml",
+      "junit": "results/junit-unit.xml"
+    },
+    {
+      "key": "e2e",
+      "run": "../directus/make-env.sh && PLAYWRIGHT_JUNIT_OUTPUT_FILE=../results/junit-e2e.xml npx playwright test --reporter=list,junit",
+      "junit": "results/junit-e2e.xml",
+      "timeoutMinutes": 30
+    }
+  ],
+  "images": [
+    "directus/directus:12.6.1",
+    "postgres:17.12-alpine"
+  ],
+  "severity_threshold": {
+    "secrets": "info",
+    "dependencies": "high",
+    "static": "high",
+    "containers": "high"
+  },
+  "zap": {
+    "enabled": false
+  },
+  "not_tested": [
+    "visual design (screenshots are attached for a person to look at)"
+  ],
+  "journeys": {
+    "dir": "docs/journeys",
+    "app_paths": [
+      "frontend/src/**",
+      "frontend/static/**"
+    ],
+    "reason_marker": "Journey not changed because:",
+    "ignore": [
+      "_example.md"
+    ]
+  }
+}

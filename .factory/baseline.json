@@ -1,0 +1,926 @@
+{
+  "created": "2026-12-01T16:58:22.822Z",
+  "note": "Findings accepted when the judge was installed. This list should only shrink.",
+  "findings": [
+    {
+      "tool": "semgrep",
+      "id": "javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp",
+      "severity": "medium",
+      "location": ".factory/judge/lib/integrity.mjs:19",
+      "title": "RegExp() called with a `glob` function argument, this might allow an attacker to cause a Regular Expression Denial-of-Service (ReDoS) within your application as RegExP blocks the main thread. For this",
+      "fingerprint": "semgrep:javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp:.factory/judge/lib/integrity.mjs:requires login"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-124709",
+      "severity": "high",
+      "location": "directus/directus:12.6.1 libcrypto3@3.5.9-r0",
+      "title": "openssl: openssl: Denial of Service via memory leak in QUIC stream handling",
+      "fingerprint": "trivy:CVE-2026-124709:directus/directus:12.6.1:libcrypto3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-107496",
+      "severity": "medium",
+      "location": "directus/directus:12.6.1 libcrypto3@3.5.9-r0",
+      "title": "openssl: openssl: Denial of Service via crafted EC certificate in CMS encryption",
+      "fingerprint": "trivy:CVE-2026-107496:directus/directus:12.6.1:libcrypto3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-95691",
+      "severity": "medium",
+      "location": "directus/directus:12.6.1 libcrypto3@3.5.9-r0",
+      "title": "openssl: openssl: Denial of Service via overlapping QUIC CRYPTO frame processing",
+      "fingerprint": "trivy:CVE-2026-95691:directus/directus:12.6.1:libcrypto3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-95692",
+      "severity": "medium",
+      "location": "directus/directus:12.6.1 libcrypto3@3.5.9-r0",
+      "title": "openssl: OpenSSL: Denial of Service via out-of-bounds read in AES-GCM-SIV",
+      "fingerprint": "trivy:CVE-2026-95692:directus/directus:12.6.1:libcrypto3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-107493",
+      "severity": "low",
+      "location": "directus/directus:12.6.1 libcrypto3@3.5.9-r0",
+      "title": "openssl: openssl: Denial of Service via malformed PEM data in PEM_X509_INFO_read_bio_ex",
+      "fingerprint": "trivy:CVE-2026-107493:directus/directus:12.6.1:libcrypto3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-88822",
+      "severity": "low",
+      "location": "directus/directus:12.6.1 libcrypto3@3.5.9-r0",
+      "title": "openssl: openssl: Information disclosure via uninitialized memory in QUIC peer detection",
+      "fingerprint": "trivy:CVE-2026-88822:directus/directus:12.6.1:libcrypto3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-88823",
+      "severity": "low",
+      "location": "directus/directus:12.6.1 libcrypto3@3.5.9-r0",
+      "title": "openssl: OpenSSL: Message authentication bypass via zero-length AAD update",
+      "fingerprint": "trivy:CVE-2026-88823:directus/directus:12.6.1:libcrypto3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-124709",
+      "severity": "high",
+      "location": "directus/directus:12.6.1 libssl3@3.5.9-r0",
+      "title": "openssl: openssl: Denial of Service via memory leak in QUIC stream handling",
+      "fingerprint": "trivy:CVE-2026-124709:directus/directus:12.6.1:libssl3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-107496",
+      "severity": "medium",
+      "location": "directus/directus:12.6.1 libssl3@3.5.9-r0",
+      "title": "openssl: openssl: Denial of Service via crafted EC certificate in CMS encryption",
+      "fingerprint": "trivy:CVE-2026-107496:directus/directus:12.6.1:libssl3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-95691",
+      "severity": "medium",
+      "location": "directus/directus:12.6.1 libssl3@3.5.9-r0",
+      "title": "openssl: openssl: Denial of Service via overlapping QUIC CRYPTO frame processing",
+      "fingerprint": "trivy:CVE-2026-95691:directus/directus:12.6.1:libssl3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-95692",
+      "severity": "medium",
+      "location": "directus/directus:12.6.1 libssl3@3.5.9-r0",
+      "title": "openssl: OpenSSL: Denial of Service via out-of-bounds read in AES-GCM-SIV",
+      "fingerprint": "trivy:CVE-2026-95692:directus/directus:12.6.1:libssl3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-107493",
+      "severity": "low",
+      "location": "directus/directus:12.6.1 libssl3@3.5.9-r0",
+      "title": "openssl: openssl: Denial of Service via malformed PEM data in PEM_X509_INFO_read_bio_ex",
+      "fingerprint": "trivy:CVE-2026-107493:directus/directus:12.6.1:libssl3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-88822",
+      "severity": "low",
+      "location": "directus/directus:12.6.1 libssl3@3.5.9-r0",
+      "title": "openssl: openssl: Information disclosure via uninitialized memory in QUIC peer detection",
+      "fingerprint": "trivy:CVE-2026-88822:directus/directus:12.6.1:libssl3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-88823",
+      "severity": "low",
+      "location": "directus/directus:12.6.1 libssl3@3.5.9-r0",
+      "title": "openssl: OpenSSL: Message authentication bypass via zero-length AAD update",
+      "fingerprint": "trivy:CVE-2026-88823:directus/directus:12.6.1:libssl3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-4738",
+      "severity": "medium",
+      "location": "directus/directus:12.6.1 zlib@1.3.2-r1",
+      "title": "Improper Restriction of Operations within the Bounds of a Memory Buffe ...",
+      "fingerprint": "trivy:CVE-2026-4738:directus/directus:12.6.1:zlib@1.3.2-r1"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-126345",
+      "severity": "medium",
+      "location": "directus/directus:12.6.1 basic-ftp@6.2.2",
+      "title": "basic-ftp: basic-ftp: Denial of Service via crafted directory listing",
+      "fingerprint": "trivy:CVE-2026-126345:directus/directus:12.6.1:basic-ftp@6.2.2"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-126346",
+      "severity": "medium",
+      "location": "directus/directus:12.6.1 basic-ftp@6.2.2",
+      "title": "basic-ftp: basic-ftp: Denial of Service via unhandled command validation exception",
+      "fingerprint": "trivy:CVE-2026-126346:directus/directus:12.6.1:basic-ftp@6.2.2"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-137199",
+      "severity": "critical",
+      "location": "directus/directus:12.6.1 cross-spawn@7.0.6",
+      "title": "cross-spawn: Command injection on Windows when spawning batch files",
+      "fingerprint": "trivy:CVE-2026-137199:directus/directus:12.6.1:cross-spawn@7.0.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-126066",
+      "severity": "low",
+      "location": "directus/directus:12.6.1 fast-xml-parser@5.11.2",
+      "title": "fast-xml-parser: fast-xml-parser: Denial of Service via quadratic rescanning of unterminated tags",
+      "fingerprint": "trivy:CVE-2026-126066:directus/directus:12.6.1:fast-xml-parser@5.11.2"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-126355",
+      "severity": "medium",
+      "location": "directus/directus:12.6.1 hono@4.13.13",
+      "title": "hono: hono: Cross-Site Request Forgery protection bypass via hyperlink auditing ping requests",
+      "fingerprint": "trivy:CVE-2026-126355:directus/directus:12.6.1:hono@4.13.13"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-126356",
+      "severity": "medium",
+      "location": "directus/directus:12.6.1 hono@4.13.13",
+      "title": "hono: Hono: Form validation bypass via crafted Content-Type header",
+      "fingerprint": "trivy:CVE-2026-126356:directus/directus:12.6.1:hono@4.13.13"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-126357",
+      "severity": "medium",
+      "location": "directus/directus:12.6.1 hono@4.13.13",
+      "title": "hono: Hono: Authorization bypass via improper path forwarding in mounted routes",
+      "fingerprint": "trivy:CVE-2026-126357:directus/directus:12.6.1:hono@4.13.13"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-126358",
+      "severity": "medium",
+      "location": "directus/directus:12.6.1 hono@4.13.13",
+      "title": "hono: hono: Authorization bypass via wildcard middleware omission in RegExpRouter",
+      "fingerprint": "trivy:CVE-2026-126358:directus/directus:12.6.1:hono@4.13.13"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-126359",
+      "severity": "low",
+      "location": "directus/directus:12.6.1 hono@4.13.13",
+      "title": "hono: hono: Cross-site scripting via improper tag sanitization in CSS helper",
+      "fingerprint": "trivy:CVE-2026-126359:directus/directus:12.6.1:hono@4.13.13"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-118764",
+      "severity": "medium",
+      "location": "directus/directus:12.6.1 minimatch@10.2.6",
+      "title": "minimatch: minimatch: Denial of Service via crafted glob pattern expansion",
+      "fingerprint": "trivy:CVE-2026-118764:directus/directus:12.6.1:minimatch@10.2.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-124709",
+      "severity": "high",
+      "location": "postgres:17.12-alpine libcrypto3@3.5.9-r0",
+      "title": "openssl: openssl: Denial of Service via memory leak in QUIC stream handling",
+      "fingerprint": "trivy:CVE-2026-124709:postgres:17.12-alpine:libcrypto3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-107496",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine libcrypto3@3.5.9-r0",
+      "title": "openssl: openssl: Denial of Service via crafted EC certificate in CMS encryption",
+      "fingerprint": "trivy:CVE-2026-107496:postgres:17.12-alpine:libcrypto3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-95691",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine libcrypto3@3.5.9-r0",
+      "title": "openssl: openssl: Denial of Service via overlapping QUIC CRYPTO frame processing",
+      "fingerprint": "trivy:CVE-2026-95691:postgres:17.12-alpine:libcrypto3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-95692",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine libcrypto3@3.5.9-r0",
+      "title": "openssl: OpenSSL: Denial of Service via out-of-bounds read in AES-GCM-SIV",
+      "fingerprint": "trivy:CVE-2026-95692:postgres:17.12-alpine:libcrypto3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-107493",
+      "severity": "low",
+      "location": "postgres:17.12-alpine libcrypto3@3.5.9-r0",
+      "title": "openssl: openssl: Denial of Service via malformed PEM data in PEM_X509_INFO_read_bio_ex",
+      "fingerprint": "trivy:CVE-2026-107493:postgres:17.12-alpine:libcrypto3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-88822",
+      "severity": "low",
+      "location": "postgres:17.12-alpine libcrypto3@3.5.9-r0",
+      "title": "openssl: openssl: Information disclosure via uninitialized memory in QUIC peer detection",
+      "fingerprint": "trivy:CVE-2026-88822:postgres:17.12-alpine:libcrypto3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-88823",
+      "severity": "low",
+      "location": "postgres:17.12-alpine libcrypto3@3.5.9-r0",
+      "title": "openssl: OpenSSL: Message authentication bypass via zero-length AAD update",
+      "fingerprint": "trivy:CVE-2026-88823:postgres:17.12-alpine:libcrypto3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-124709",
+      "severity": "high",
+      "location": "postgres:17.12-alpine libssl3@3.5.9-r0",
+      "title": "openssl: openssl: Denial of Service via memory leak in QUIC stream handling",
+      "fingerprint": "trivy:CVE-2026-124709:postgres:17.12-alpine:libssl3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-107496",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine libssl3@3.5.9-r0",
+      "title": "openssl: openssl: Denial of Service via crafted EC certificate in CMS encryption",
+      "fingerprint": "trivy:CVE-2026-107496:postgres:17.12-alpine:libssl3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-95691",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine libssl3@3.5.9-r0",
+      "title": "openssl: openssl: Denial of Service via overlapping QUIC CRYPTO frame processing",
+      "fingerprint": "trivy:CVE-2026-95691:postgres:17.12-alpine:libssl3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-95692",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine libssl3@3.5.9-r0",
+      "title": "openssl: OpenSSL: Denial of Service via out-of-bounds read in AES-GCM-SIV",
+      "fingerprint": "trivy:CVE-2026-95692:postgres:17.12-alpine:libssl3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-107493",
+      "severity": "low",
+      "location": "postgres:17.12-alpine libssl3@3.5.9-r0",
+      "title": "openssl: openssl: Denial of Service via malformed PEM data in PEM_X509_INFO_read_bio_ex",
+      "fingerprint": "trivy:CVE-2026-107493:postgres:17.12-alpine:libssl3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-88822",
+      "severity": "low",
+      "location": "postgres:17.12-alpine libssl3@3.5.9-r0",
+      "title": "openssl: openssl: Information disclosure via uninitialized memory in QUIC peer detection",
+      "fingerprint": "trivy:CVE-2026-88822:postgres:17.12-alpine:libssl3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-88823",
+      "severity": "low",
+      "location": "postgres:17.12-alpine libssl3@3.5.9-r0",
+      "title": "openssl: OpenSSL: Message authentication bypass via zero-length AAD update",
+      "fingerprint": "trivy:CVE-2026-88823:postgres:17.12-alpine:libssl3@3.5.9-r0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-11979",
+      "severity": "high",
+      "location": "postgres:17.12-alpine libxml2@2.13.9-r2",
+      "title": "libxml2: libxml2: Arbitrary code execution in xmlcatalog utility via buffer overflow",
+      "fingerprint": "trivy:CVE-2026-11979:postgres:17.12-alpine:libxml2@2.13.9-r2"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-86138",
+      "severity": "high",
+      "location": "postgres:17.12-alpine libxml2@2.13.9-r2",
+      "title": "libxml2: libxml2: Arbitrary code execution via heap-based buffer overflow",
+      "fingerprint": "trivy:CVE-2026-86138:postgres:17.12-alpine:libxml2@2.13.9-r2"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-86139",
+      "severity": "high",
+      "location": "postgres:17.12-alpine libxml2@2.13.9-r2",
+      "title": "libxml2: libxml2: Integer overflow in xmlURIEscapeStr may lead to arbitrary code execution",
+      "fingerprint": "trivy:CVE-2026-86139:postgres:17.12-alpine:libxml2@2.13.9-r2"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-86140",
+      "severity": "high",
+      "location": "postgres:17.12-alpine libxml2@2.13.9-r2",
+      "title": "libxml2: libxml2: Arbitrary code execution via stack-based buffer overflow in xmlSnprintfElements",
+      "fingerprint": "trivy:CVE-2026-86140:postgres:17.12-alpine:libxml2@2.13.9-r2"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-86142",
+      "severity": "high",
+      "location": "postgres:17.12-alpine libxml2@2.13.9-r2",
+      "title": "libxml2: libxml2: Heap-based buffer overflow in xmlXPtrEval due to xpointer length saturation",
+      "fingerprint": "trivy:CVE-2026-86142:postgres:17.12-alpine:libxml2@2.13.9-r2"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-86143",
+      "severity": "high",
+      "location": "postgres:17.12-alpine libxml2@2.13.9-r2",
+      "title": "libxml2: libxml2: Data integrity issues due to integer overflow in write callbacks",
+      "fingerprint": "trivy:CVE-2026-86143:postgres:17.12-alpine:libxml2@2.13.9-r2"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-86144",
+      "severity": "high",
+      "location": "postgres:17.12-alpine libxml2@2.13.9-r2",
+      "title": "libxml2: libxml2: Information disclosure, SSRF, or denial of service due to improper parseFlags propagation.",
+      "fingerprint": "trivy:CVE-2026-86144:postgres:17.12-alpine:libxml2@2.13.9-r2"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-0990",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine libxml2@2.13.9-r2",
+      "title": "libxml2: libxml2: Denial of Service via uncontrolled recursion in XML catalog processing",
+      "fingerprint": "trivy:CVE-2026-0990:postgres:17.12-alpine:libxml2@2.13.9-r2"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-1757",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine libxml2@2.13.9-r2",
+      "title": "libxml2: Memory Leak Leading to Local Denial of Service in xmllint Interactive Shell",
+      "fingerprint": "trivy:CVE-2026-1757:postgres:17.12-alpine:libxml2@2.13.9-r2"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-86137",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine libxml2@2.13.9-r2",
+      "title": "libxml2: libxml2: Denial of Service via out-of-bounds read in xmlFAParsePosCharGroup",
+      "fingerprint": "trivy:CVE-2026-86137:postgres:17.12-alpine:libxml2@2.13.9-r2"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-0989",
+      "severity": "low",
+      "location": "postgres:17.12-alpine libxml2@2.13.9-r2",
+      "title": "libxml2: Unbounded RelaxNG Include Recursion Leading to Stack Overflow",
+      "fingerprint": "trivy:CVE-2026-0989:postgres:17.12-alpine:libxml2@2.13.9-r2"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-0992",
+      "severity": "low",
+      "location": "postgres:17.12-alpine libxml2@2.13.9-r2",
+      "title": "libxml2: libxml2: Denial of Service via crafted XML catalogs",
+      "fingerprint": "trivy:CVE-2026-0992:postgres:17.12-alpine:libxml2@2.13.9-r2"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-86141",
+      "severity": "low",
+      "location": "postgres:17.12-alpine libxml2@2.13.9-r2",
+      "title": "libxml2: libxml2: Denial of Service due to NULL pointer dereference in xmlRegNewParserCtxt",
+      "fingerprint": "trivy:CVE-2026-86141:postgres:17.12-alpine:libxml2@2.13.9-r2"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-61801",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine github.com/moby/sys/user@v0.1.0",
+      "title": "github.com/moby/sys/user: moby/sys/user: Denial of Service via crafted user or group database files",
+      "fingerprint": "trivy:CVE-2026-61801:postgres:17.12-alpine:github.com/moby/sys/user@v0.1.0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-39824",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine golang.org/x/sys@v0.1.0",
+      "title": "Invoking integer overflow in NewNTUnicodeString in golang.org/x/sys/windows",
+      "fingerprint": "trivy:CVE-2026-39824:postgres:17.12-alpine:golang.org/x/sys@v0.1.0"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2025-68121",
+      "severity": "critical",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "crypto/tls: crypto/tls: Incorrect certificate validation during TLS session resumption",
+      "fingerprint": "trivy:CVE-2025-68121:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2025-61726",
+      "severity": "high",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "golang: net/url: Memory exhaustion in query parameter parsing in net/url",
+      "fingerprint": "trivy:CVE-2025-61726:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2025-61729",
+      "severity": "high",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "crypto/x509: golang: Denial of Service due to excessive resource consumption via crafted certificate",
+      "fingerprint": "trivy:CVE-2025-61729:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-111943",
+      "severity": "high",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "crypto/x509: golang: crypto/x509: Man-in-the-middle attacks via untrusted intermediate certificates",
+      "fingerprint": "trivy:CVE-2026-111943:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-25679",
+      "severity": "high",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "net/url: Incorrect parsing of IPv6 host literals in net/url",
+      "fingerprint": "trivy:CVE-2026-25679:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-27145",
+      "severity": "high",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "crypto/x509: golang: golang crypto/x509: Denial of Service via excessive processing of DNS SAN entries",
+      "fingerprint": "trivy:CVE-2026-27145:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-32280",
+      "severity": "high",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "crypto/x509: crypto/tls: golang: Go: Denial of Service vulnerability in certificate chain building",
+      "fingerprint": "trivy:CVE-2026-32280:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-32281",
+      "severity": "high",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "crypto/x509: golang: Go crypto/x509: Denial of Service via inefficient certificate chain validation",
+      "fingerprint": "trivy:CVE-2026-32281:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-32283",
+      "severity": "high",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "crypto/tls: golang: Go crypto/tls: Denial of Service via multiple TLS 1.3 key update messages",
+      "fingerprint": "trivy:CVE-2026-32283:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-33811",
+      "severity": "high",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "net: golang: Go net package: Denial of Service via long CNAME response in LookupCNAME",
+      "fingerprint": "trivy:CVE-2026-33811:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-33814",
+      "severity": "high",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "net/http/internal/http2: golang: golang.org/x/net: Go HTTP/2: Denial of Service via malformed SETTINGS_MAX_FRAME_SIZE frame",
+      "fingerprint": "trivy:CVE-2026-33814:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-33818",
+      "severity": "high",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "encoding/asn1: golang: Go encoding/asn1: Denial of Service via excessive recursion in Unmarshal",
+      "fingerprint": "trivy:CVE-2026-33818:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-39820",
+      "severity": "high",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "net/mail: golang: Go net/mail: Denial of Service via crafted email inputs",
+      "fingerprint": "trivy:CVE-2026-39820:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-39821",
+      "severity": "high",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "golang.org/x/net/idna: golang: net/http: golang.org/x/net/idna: Privilege escalation via incorrect Punycode label processing",
+      "fingerprint": "trivy:CVE-2026-39821:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-39822",
+      "severity": "high",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "golang: Go os.Root: Symlink following vulnerability allows directory traversal",
+      "fingerprint": "trivy:CVE-2026-39822:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-39836",
+      "severity": "high",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "net: golang: Go net package: Denial of Service via NUL byte in Dial and LookupPort on Windows",
+      "fingerprint": "trivy:CVE-2026-39836:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-42499",
+      "severity": "high",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "net/mail: golang: net/mail: Denial of Service via pathological email address parsing",
+      "fingerprint": "trivy:CVE-2026-42499:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-42504",
+      "severity": "high",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "mime: golang: Golang MIME: Denial of Service via maliciously-crafted MIME header",
+      "fingerprint": "trivy:CVE-2026-42504:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-56853",
+      "severity": "high",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "net/http: golang: Go net/http: Unencrypted HTTP/2 connections vulnerable to Denial of Service",
+      "fingerprint": "trivy:CVE-2026-56853:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-56858",
+      "severity": "high",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "html/template: golang: Go html/template: Cross-Site Scripting via pathological input",
+      "fingerprint": "trivy:CVE-2026-56858:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-56859",
+      "severity": "high",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "encoding/xml: golang: Go: Denial of Service via XML decoding recursion depth issue",
+      "fingerprint": "trivy:CVE-2026-56859:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-56860",
+      "severity": "high",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "net/url: golang: golang net/url: Denial of Service from quadratic complexity in path resolution",
+      "fingerprint": "trivy:CVE-2026-56860:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-56862",
+      "severity": "high",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "crypto/tls: golang: Golang crypto/tls: Denial of Service via indefinite KeyUpdate messages",
+      "fingerprint": "trivy:CVE-2026-56862:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-78667",
+      "severity": "high",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "net/http: golang: golang: Denial of Service via crafted HTTP Range headers",
+      "fingerprint": "trivy:CVE-2026-78667:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-78669",
+      "severity": "high",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "net/http: net/http/internal/http2: golang.org/x/net/http2: net/http: Denial of Service via excessive HTTP/2 SETTINGS frames",
+      "fingerprint": "trivy:CVE-2026-78669:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-97031",
+      "severity": "high",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "crypto/tls: golang: crypto/tls: Denial of Service via multiple ECH outer extension references",
+      "fingerprint": "trivy:CVE-2026-97031:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2025-47912",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "net/url: Insufficient validation of bracketed IPv6 hostnames in net/url",
+      "fingerprint": "trivy:CVE-2025-47912:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2025-58183",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "golang: archive/tar: Unbounded allocation when parsing GNU sparse map",
+      "fingerprint": "trivy:CVE-2025-58183:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2025-58185",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "encoding/asn1: Parsing DER payload can cause memory exhaustion in encoding/asn1",
+      "fingerprint": "trivy:CVE-2025-58185:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2025-58187",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "crypto/x509: Quadratic complexity when checking name constraints in crypto/x509",
+      "fingerprint": "trivy:CVE-2025-58187:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2025-58188",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "crypto/x509: golang: Panic when validating certificates with DSA public keys in crypto/x509",
+      "fingerprint": "trivy:CVE-2025-58188:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2025-58189",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "crypto/tls: go crypto/tls ALPN negotiation error contains attacker controlled information",
+      "fingerprint": "trivy:CVE-2025-58189:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2025-61723",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "encoding/pem: Quadratic complexity when parsing some invalid inputs in encoding/pem",
+      "fingerprint": "trivy:CVE-2025-61723:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2025-61724",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "net/textproto: Excessive CPU consumption in Reader.ReadResponse in net/textproto",
+      "fingerprint": "trivy:CVE-2025-61724:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2025-61725",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "net/mail: Excessive CPU consumption in ParseAddress in net/mail",
+      "fingerprint": "trivy:CVE-2025-61725:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2025-61727",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "golang: crypto/x509: excluded subdomain constraint does not restrict wildcard SANs",
+      "fingerprint": "trivy:CVE-2025-61727:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2025-61728",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "golang: archive/zip: Excessive CPU consumption when building archive index in archive/zip",
+      "fingerprint": "trivy:CVE-2025-61728:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2025-61730",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "crypto/tls: Handshake messages may be processed at the incorrect encryption level in crypto/tls",
+      "fingerprint": "trivy:CVE-2025-61730:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-27142",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "html/template: URLs in meta content attribute actions are not escaped in html/template",
+      "fingerprint": "trivy:CVE-2026-27142:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-32282",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "golang: internal/syscall/unix: Root.Chmod can follow symlinks out of the root",
+      "fingerprint": "trivy:CVE-2026-32282:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-32288",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "archive/tar: golang: Go's archive/tar package: Denial of Service via maliciously-crafted archive",
+      "fingerprint": "trivy:CVE-2026-32288:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-32289",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "html/template: golang: html/template: Cross-Site Scripting (XSS) via improper context and brace depth tracking in JS template literals",
+      "fingerprint": "trivy:CVE-2026-32289:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-39823",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "html/template: golang: Go html/template: Cross-Site Scripting via improper URL escaping in meta tag content",
+      "fingerprint": "trivy:CVE-2026-39823:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-39825",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "net/http/httputil: golang: net/http/httputil: ReverseProxy forwards hidden query parameters, potentially bypassing security controls",
+      "fingerprint": "trivy:CVE-2026-39825:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-39826",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "html/template: golang: html/template: Cross-site scripting due to incorrect script tag escaping",
+      "fingerprint": "trivy:CVE-2026-39826:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-42505",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "crypto/tls: golang: Go crypto/tls: Information disclosure in Encrypted Client Hello",
+      "fingerprint": "trivy:CVE-2026-42505:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-42507",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "net/textproto: golang: Golang net/textproto: Misleading error messages via input injection",
+      "fingerprint": "trivy:CVE-2026-42507:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-56866",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "net/http: golang: golang: Cross-user response poisoning via desynchronized HTTP CONNECT connections",
+      "fingerprint": "trivy:CVE-2026-56866:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-78659",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "net/http: golang.org/x/net/http2: golang: net/http: Denial of Service via HTTP/2 trailer header memory exhaustion",
+      "fingerprint": "trivy:CVE-2026-78659:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-78660",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "net/http: golang: golang.org/x/net/http2: net/http: HTTP response smuggling via malformed HTTP/2 framing headers",
+      "fingerprint": "trivy:CVE-2026-78660:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-78663",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "net/http: net/http/internal/http2: golang: golang.org/x/net/http2: golang: flow control limit bypass via double refund in HTTP/2 server",
+      "fingerprint": "trivy:CVE-2026-78663:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-94439",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "net/http: golang: net/http: HTTP request smuggling via improper handling of HTTP/1 CONNECT responses",
+      "fingerprint": "trivy:CVE-2026-94439:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-94440",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "net/textproto: mime/multipart: golang: golang: Denial of Service via memory limit bypass in multipart form parsing",
+      "fingerprint": "trivy:CVE-2026-94440:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-94448",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "html/template: golang: golang: cross-site scripting via consecutive expressions in JavaScript template literals",
+      "fingerprint": "trivy:CVE-2026-94448:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-97030",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "html/template: golang: html/template: Cross-site scripting via improper escaping of yield keyword",
+      "fingerprint": "trivy:CVE-2026-97030:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-97032",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "net/http: net/http/internal/http2: golang: golang.org/x/net/http2: net/http: Denial of Service via concurrent HPACK encoder modification",
+      "fingerprint": "trivy:CVE-2026-97032:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-97054",
+      "severity": "medium",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "net/http: golang: net/http: Denial of Service via race condition when handling oversized HTTP/1 requests",
+      "fingerprint": "trivy:CVE-2026-97054:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2025-58186",
+      "severity": "low",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "golang.org/net/http: Lack of limit when parsing cookies can cause memory exhaustion in net/http",
+      "fingerprint": "trivy:CVE-2025-58186:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-27139",
+      "severity": "low",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "os: FileInfo can escape from a Root in golang os module",
+      "fingerprint": "trivy:CVE-2026-27139:postgres:17.12-alpine:stdlib@v1.24.6"
+    },
+    {
+      "tool": "trivy",
+      "id": "CVE-2026-56857",
+      "severity": "low",
+      "location": "postgres:17.12-alpine stdlib@v1.24.6",
+      "title": "os: golang: golang: Directory traversal via Windows junction handling",
+      "fingerprint": "trivy:CVE-2026-56857:postgres:17.12-alpine:stdlib@v1.24.6"
+    }
+  ]
+}
