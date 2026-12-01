@@ -5,7 +5,7 @@
 
 <header class="site-header">
   <a class="home" href="/">
-    <img src="/images/logo.png" alt="Abarusura RFC" width="56" height="56" />
+    <img src="/images/logo.png" alt="Abarusura RFC" width="72" height="72" />
     <span class="cond" aria-hidden="true">Abarusura RFC</span>
   </a>
   <nav aria-label="Main">
@@ -38,8 +38,8 @@
 
   .home img {
     display: block;
-    width: 50px;
-    height: 50px;
+    width: 64px;
+    height: 64px;
     object-fit: contain;
     background: var(--white);
     border-radius: 50%;
@@ -94,8 +94,8 @@
     }
 
     .home img {
-      width: 56px;
-      height: 56px;
+      width: 72px;
+      height: 72px;
     }
 
     .home span {
