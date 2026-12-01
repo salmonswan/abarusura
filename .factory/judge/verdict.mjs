@@ -23,12 +23,19 @@ export const DEFAULT_PROTECTED = [
 	"**/.semgrepignore", "**/.gitleaks.toml", "**/.gitleaksignore", "**/.trivyignore", "**/osv-scanner.toml",
 ];
 
+/** One report per image the scan was asked to cover (listed in images.txt by scan.sh). */
+function imageReports(scanDir, images) {
+	const manifest = join(scanDir, "images.txt");
+	const list = existsSync(manifest) ? readFileSync(manifest, "utf8").split("\n").filter(Boolean) : images;
+	return list.map((_, i) => join(scanDir, `trivy-image-${i + 1}.json`));
+}
+
 function scanFindings(scanDir, images = []) {
 	const reports = {
 		secrets: fromGitleaks(join(scanDir, "gitleaks.json")),
 		dependencies: fromOsv(join(scanDir, "osv.json")),
 		static: fromSemgrep(join(scanDir, "semgrep.json")),
-		containers: [fromTrivy(join(scanDir, "trivy-config.json")), ...images.map((_, i) => fromTrivy(join(scanDir, `trivy-image-${i + 1}.json`)))],
+		containers: [fromTrivy(join(scanDir, "trivy-config.json")), ...imageReports(scanDir, images).map((p) => fromTrivy(p))],
 	};
 	const missing = [];
 	for (const k of ["secrets", "dependencies", "static"]) if (reports[k] === undefined) missing.push(k);
