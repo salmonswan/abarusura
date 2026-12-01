@@ -49,11 +49,20 @@ fi
 
 # Containers and infrastructure: config files in the repo, and the images the repo runs.
 trivy config --quiet --format json --output "$out/trivy-config.json" . > "$out/trivy.log" 2>&1 || rm -f "$out/trivy-config.json"
+# Images: the trusted list, plus every image the checkout's compose files name (data, not code),
+# so a PR that changes an image is judged on the image it actually uses.
+: > "$out/images.txt"
+{
+  node -e 'const c=require("'"$cfg"'");for(const i of c.images??[])console.log(i)' 2>/dev/null
+  for f in $(node -e 'const c=require("'"$cfg"'");for(const f of c.compose_files??[])console.log(f)' 2>/dev/null); do
+    [ -f "$f" ] && sed -nE 's/^[[:space:]]*image:[[:space:]]*["'"'"']?([^"'"'"'[:space:]]+).*/\1/p' "$f"
+  done
+} | grep -E '^[a-z0-9][a-z0-9._/-]*(:[A-Za-z0-9._-]+)?(@sha256:[a-f0-9]{64})?$' | sort -u > "$out/images.txt"
 i=0
-for img in $(node -e 'const c=require("'"$cfg"'");for(const i of c.images??[])console.log(i)' 2>/dev/null); do
+while read -r img; do
   i=$((i+1))
   trivy image --quiet --scanners vuln --ignore-unfixed --format json --output "$out/trivy-image-$i.json" "$img" >> "$out/trivy.log" 2>&1 || rm -f "$out/trivy-image-$i.json"
-done
+done < "$out/images.txt"
 
 # SBOM (never blocks).
 syft "dir:." -q --exclude './**/node_modules/**' -o "cyclonedx-json=$out/sbom.cdx.json" || true

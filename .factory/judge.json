@@ -1,5 +1,5 @@
 {
-  "$comment": "Factory judge config for Abarusura. Read from the BASE branch only. Paths are from the repo root unless they are commands, which run in app_dir.",
+  "$comment": "Factory judge config for Abarusura. Read from the BASE branch only. Paths are from the repo root unless they are commands, which run in app_dir. Images are read from compose_files in the PR's checkout; 'images' adds any others.",
   "app_dir": "frontend",
   "node_version_file": "frontend/.nvmrc",
   "install": "npm ci",
@@ -27,10 +27,7 @@
       "timeoutMinutes": 30
     }
   ],
-  "images": [
-    "directus/directus:12.6.1",
-    "postgres:17.12-alpine"
-  ],
+  "images": [],
   "severity_threshold": {
     "secrets": "info",
     "dependencies": "high",
@@ -53,5 +50,8 @@
     "ignore": [
       "_example.md"
     ]
-  }
+  },
+  "compose_files": [
+    "directus/docker-compose.yml"
+  ]
 }

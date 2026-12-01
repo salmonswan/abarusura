@@ -90,6 +90,14 @@ export function fromSemgrep(path) {
 	}));
 }
 
+/** "directus/directus:12.7.0@sha256:..." -> "directus/directus" */
+export function imageName(ref) {
+	const noDigest = String(ref ?? "").split("@")[0];
+	const lastSlash = noDigest.lastIndexOf("/");
+	const colon = noDigest.indexOf(":", lastSlash + 1);
+	return colon >= 0 ? noDigest.slice(0, colon) : noDigest;
+}
+
 /** trivy JSON (fs, config or image). */
 export function fromTrivy(path) {
 	const data = readJson(path);
@@ -103,7 +111,9 @@ export function fromTrivy(path) {
 				severity: wordSeverity(v.Severity) ?? "medium",
 				location: `${data.ArtifactName ?? ""} ${v.PkgName}@${v.InstalledVersion}`.trim(),
 				title: v.Title ?? v.VulnerabilityID,
-				fingerprint: `trivy:${v.VulnerabilityID}:${data.ArtifactName ?? r.Target}:${v.PkgName}@${v.InstalledVersion}`,
+				// Keyed to the image name without tag or digest, so a CVE still present after an image
+				// upgrade matches its accepted baseline entry; only genuinely new ones block.
+				fingerprint: `trivy:${v.VulnerabilityID}:${imageName(data.ArtifactName ?? r.Target)}:${v.PkgName}@${v.InstalledVersion}`,
 			});
 		}
 		for (const m of r.Misconfigurations ?? []) {
