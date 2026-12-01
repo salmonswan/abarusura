@@ -54,7 +54,7 @@ export function fromOsv(path) {
 					severity: sev,
 					location: `${p.package.name}@${p.package.version} (${r.source?.path?.split("/").slice(-2).join("/") ?? "lockfile"})`,
 					title: v.summary ?? v.id,
-					fingerprint: `osv:${v.id}:${p.package.ecosystem ?? ""}:${p.package.name}@${p.package.version}`,
+					fingerprint: `osv:${v.id}:${p.package.ecosystem ?? ""}:${p.package.name}`,
 				});
 			}
 		}
@@ -113,7 +113,9 @@ export function fromTrivy(path) {
 				title: v.Title ?? v.VulnerabilityID,
 				// Keyed to the image name without tag or digest, so a CVE still present after an image
 				// upgrade matches its accepted baseline entry; only genuinely new ones block.
-				fingerprint: `trivy:${v.VulnerabilityID}:${imageName(data.ArtifactName ?? r.Target)}:${v.PkgName}@${v.InstalledVersion}`,
+				// No package version either: a rebuild that bumps a package which is still vulnerable to
+				// the same CVE is the same accepted finding, not a new one.
+				fingerprint: `trivy:${v.VulnerabilityID}:${imageName(data.ArtifactName ?? r.Target)}:${v.PkgName}`,
 			});
 		}
 		for (const m of r.Misconfigurations ?? []) {
