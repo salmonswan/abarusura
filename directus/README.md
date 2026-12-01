@@ -129,6 +129,8 @@ ASVS V8.1.1 and V8.1.2:
 
 Directus Core without a licence (checked on 12.7.0) drops permissions with filters, validation, presets or a field list other than `'*'`. Public therefore has a plain read permission on `fixtures` with fields `'*'`. The `fixture-rules` hook, not a filtered permission, restricts reads to published rows and removes draft meta counts for anyone who is neither an admin nor has admin app access (`accountability.app`). **Any future role given app access sees drafts.** Do not give app access to a role that should see only published fixtures.
 
+`frontend/e2e/directus-access.spec.ts` checks that the Public policy holds only the `fixtures` read row, has neither admin nor app access, and that Public is refused system collections over REST and GraphQL. It also checks that REST and GraphQL aggregates, `groupBy` and `meta` never count drafts. A new default Public permission in a future Directus image fails that test.
+
 The snapshot currently exposes only `id, status, kickoff, team, opponent, title, home_away, venue, score_for, score_against`. Fixtures contain no personal data. Because Public uses `'*'`, any future field is also public on published fixtures; review new fields for public exposure before adding them.
 
 ## The preview site
