@@ -52,11 +52,23 @@ function scanFindings(scanDir, images = []) {
 }
 
 function baselineCmd(argv) {
-	const { values } = parseArgs({ args: argv, options: { scan: { type: "string" }, out: { type: "string" }, config: { type: "string" } } });
+	const { values } = parseArgs({ args: argv, options: { scan: { type: "string" }, out: { type: "string" }, config: { type: "string" }, "shrink-from": { type: "string" } } });
 	const cfg = values.config ? JSON.parse(readFileSync(values.config, "utf8")) : {};
 	const { missing, byCheck } = scanFindings(values.scan, cfg.images ?? []);
 	if (missing.length) console.error(`Warning: no report for ${missing.join(", ")}; the baseline does not cover them.`);
-	const findings = Object.values(byCheck).flat().map(({ tool, id, severity, location, title, fingerprint }) => ({ tool, id, severity, location, title, fingerprint }));
+	const current = Object.values(byCheck).flat();
+	if (values["shrink-from"]) {
+		// Shrink only: keep the old entries that are still found, never add one. A check whose report
+		// is missing keeps all its entries (a scan that did not run proves nothing).
+		const old = JSON.parse(readFileSync(values["shrink-from"], "utf8"));
+		const seen = new Set(current.map((f) => f.fingerprint));
+		const skipped = new Set(missing.map((m) => ({ secrets: "gitleaks", dependencies: "osv-scanner", static: "semgrep", containers: "trivy" })[m]));
+		const kept = old.findings.filter((f) => seen.has(f.fingerprint) || skipped.has(f.tool));
+		writeFileSync(values.out, `${JSON.stringify({ ...old, updated: new Date().toISOString(), findings: kept }, null, 2)}\n`);
+		console.log(`Baseline: ${old.findings.length - kept.length} fixed finding(s) removed, ${kept.length} kept, none added.`);
+		return;
+	}
+	const findings = current.map(({ tool, id, severity, location, title, fingerprint }) => ({ tool, id, severity, location, title, fingerprint }));
 	writeFileSync(values.out, `${JSON.stringify({ created: new Date().toISOString(), note: "Findings accepted when the judge was installed. This list should only shrink.", findings }, null, 2)}\n`);
 	console.log(`Baseline: ${findings.length} finding(s) written to ${values.out}`);
 }
