@@ -73,3 +73,40 @@ test('Oswald is served locally without Google Fonts requests', async ({ page }) 
   expect(loaded).toBe(true)
   expect(googleRequests).toEqual([])
 })
+
+for (const { width, logo } of [
+  { width: 320, logo: 64 },
+  { width: 768, logo: 64 },
+  { width: 1280, logo: 72 },
+]) {
+  test(`header logo is ${logo}px on its white disc at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/')
+    const header = page.getByRole('banner')
+    const img = header.getByRole('img', { name: 'Abarusura RFC', exact: true })
+    await expect(img).toHaveAttribute('alt', 'Abarusura RFC')
+    await expect(header.getByRole('link', { name: 'Abarusura RFC', exact: true })).toHaveCount(1)
+    const box = await img.boundingBox()
+    expect(box?.width).toBe(logo)
+    expect(box?.height).toBe(logo)
+    await expect(img).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+    await expect(img).toHaveCSS('border-radius', '50%')
+    await expect(img).toHaveCSS('padding', '3px')
+    await expect(header.getByRole('link', { name: 'Join the club', exact: true })).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+
+    if (width >= 960) {
+      await expect(header).toHaveCSS('position', 'sticky')
+      const headerH = await page.evaluate(() =>
+        getComputedStyle(document.documentElement).getPropertyValue('--header-h').trim())
+      expect(headerH).toBe('93px')
+      const headerBox = await header.boundingBox()
+      expect(headerBox?.height).toBe(93)
+      await expect(page.locator('html')).toHaveCSS('scroll-padding-top', '93px')
+    }
+
+    const path = testInfo.outputPath(`header-${width}px.png`)
+    await header.screenshot({ path })
+    await testInfo.attach(`header-${width}px`, { path, contentType: 'image/png' })
+  })
+}

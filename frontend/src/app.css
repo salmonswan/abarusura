@@ -111,7 +111,7 @@ h1, h2, h3, h4, h5, h6, .cond {
 
 @media (min-width: 960px) {
   :root {
-    --header-h: 76px;
+    --header-h: 93px;
   }
 }
 
