@@ -222,6 +222,154 @@ test('public cannot read users', async ({ request }) => {
   finally { await cleanup(request) }
 })
 
+const systemCollections = [
+  'permissions', 'roles', 'policies', 'access', 'settings', 'files', 'folders', 'activity',
+  'revisions', 'versions', 'comments', 'presets', 'shares', 'flows', 'operations', 'dashboards',
+  'panels', 'notifications', 'translations', 'users',
+]
+
+test('public cannot read system collections', async ({ request }) => {
+  try {
+    for (const name of systemCollections) {
+      for (const path of [`/${name}`, `/items/directus_${name}`]) {
+        const response = await request.get(`${base}${path}`)
+        expect.soft([401, 403], `${path} must refuse Public`).toContain(response.status())
+        const body = await response.json().catch(() => ({}))
+        expect.soft(body, `${path} must return no data to Public`).not.toHaveProperty('data')
+      }
+    }
+  } finally { await cleanup(request) }
+})
+
+test('public policy grants only published fixture reads', async ({ request }) => {
+  try {
+    // The Public policy is the access row with no role and no user, as in abar001-club-policies.
+    const access = await request.get(`${base}/access?${new URLSearchParams({
+      'filter[role][_null]': 'true', 'filter[user][_null]': 'true', fields: 'policy', limit: '-1',
+    })}`, { headers: headers(admin) })
+    expect(access.status()).toBe(200)
+    const rows = (await access.json()).data as { policy: string }[]
+    expect(rows, 'Exactly one Public policy').toHaveLength(1)
+    const policyId = rows[0].policy
+    const policy = await request.get(`${base}/policies/${policyId}?fields=admin_access,app_access`, { headers: headers(admin) })
+    expect(policy.status()).toBe(200)
+    expect((await policy.json()).data).toEqual({ admin_access: false, app_access: false })
+    const permissions = await request.get(`${base}/permissions?${new URLSearchParams({
+      'filter[policy][_eq]': policyId, fields: 'collection,action', limit: '-1',
+    })}`, { headers: headers(admin) })
+    expect(permissions.status()).toBe(200)
+    expect((await permissions.json()).data, 'Public permissions').toEqual([{ collection: 'fixtures', action: 'read' }])
+  } finally { await cleanup(request) }
+})
+
+test('public GraphQL cannot read system collections', async ({ request }) => {
+  try {
+    const queries: Record<string, string> = {
+      roles: '{ roles { id } }', policies: '{ policies { id } }', permissions: '{ permissions { id } }',
+      settings: '{ settings { id } }', files: '{ files { id } }', activity: '{ activity { id } }',
+      revisions: '{ revisions { id } }', users: '{ users { id } }',
+      users_aggregated: '{ users_aggregated { count { id } } }',
+    }
+    // One request per field, so a field that becomes readable is not hidden by another field's error.
+    for (const [field, query] of Object.entries(queries)) {
+      const response = await request.post(`${base}/graphql/system`, { data: { query } })
+      const body = await response.json()
+      expect.soft(body.errors, `GraphQL system ${field} must be refused`).toBeDefined()
+      expect.soft(body.data?.[field] ?? null, `GraphQL system ${field} must return no data`).toBeNull()
+    }
+  } finally { await cleanup(request) }
+})
+
+async function publishedAndDraft(request: APIRequestContext) {
+  const secret = `Draft-${randomBytes(12).toString('hex')}`
+  const published = await createFixture(request, admin)
+  expect(published.status()).toBe(200)
+  const draft = await createFixture(request, admin, fixture({ status: 'draft', opponent: secret }))
+  expect(draft.status()).toBe(200)
+  return { secret, publishedId: (await published.json()).data.id as number, draftId: (await draft.json()).data.id as number }
+}
+
+test('public REST aggregates exclude drafts', async ({ request }) => {
+  try {
+    const { secret, publishedId, draftId } = await publishedAndDraft(request)
+    const both = { id: { _in: [publishedId, draftId] } }
+    // Id filters keep other rows in the database out of the counts.
+    const read = async (method: string, query: Record<string, unknown>) => {
+      const response = method === 'GET'
+        ? await request.get(`${base}/items/fixtures?${new URLSearchParams(Object.fromEntries(
+          Object.entries(query).map(([key, value]) => [key, Array.isArray(value) ? value.join(',') : JSON.stringify(value)]),
+        ))}`)
+        : await request.fetch(`${base}/items/fixtures`, { method, data: { query } })
+      expect(response.status(), `${method} ${JSON.stringify(query)}`).toBe(200)
+      return (await response.json()).data as Record<string, Record<string, unknown> | unknown>[]
+    }
+    for (const method of ['GET', 'SEARCH']) {
+      const count = await read(method, { aggregate: { count: ['*'] }, filter: both })
+      expect(Number((count[0] as { count: unknown }).count), `${method} count`).toBe(1)
+      const distinct = await read(method, { aggregate: { countDistinct: ['id'] }, filter: both })
+      expect(Number((distinct[0] as { countDistinct: { id: unknown } }).countDistinct.id), `${method} countDistinct`).toBe(1)
+      const groups = await read(method, { aggregate: { count: ['*'] }, groupBy: ['status'], filter: both }) as { status: string, count: unknown }[]
+      expect(groups.map((group) => group.status), `${method} groupBy status`).toEqual(['published'])
+      expect(Number(groups[0].count)).toBe(1)
+      const unmatched = await read(method, { aggregate: { count: ['*'] }, filter: { opponent: { _eq: `Unmatched-${secret}` } } })
+      expect(Number((unmatched[0] as { count: unknown }).count)).toBe(0)
+      for (const filter of [{ status: { _eq: 'draft' } }, { opponent: { _eq: secret } }, { id: { _eq: draftId } }]) {
+        const probe = await read(method, { aggregate: { count: ['*'] }, filter })
+        expect(Number((probe[0] as { count: unknown }).count), `${method} ${JSON.stringify(filter)}`).toBe(0)
+      }
+    }
+  } finally { await cleanup(request) }
+})
+
+test('public GraphQL groupBy excludes drafts', async ({ request }) => {
+  try {
+    const { publishedId, draftId } = await publishedAndDraft(request)
+    const response = await request.post(`${base}/graphql`, { data: { query: `{
+      groups: fixtures_aggregated(groupBy: ["status"], filter: { id: { _in: [${publishedId}, ${draftId}] } }) {
+        group count { id }
+      }
+      distinct: fixtures_aggregated(filter: { id: { _in: [${publishedId}, ${draftId}] } }) { countDistinct { id } }
+    }` } })
+    expect(response.status()).toBe(200)
+    const body = await response.json()
+    expect(body.errors).toBeUndefined()
+    const groups = body.data.groups as { group: { status: string }, count: { id: unknown } }[]
+    expect(groups.map((group) => group.group.status)).toEqual(['published'])
+    expect(Number(groups[0].count.id)).toBe(1)
+    expect(Number(body.data.distinct[0].countDistinct.id)).toBe(1)
+    // A draft by id is refused (FORBIDDEN) with null data, the same as a missing id.
+    const byId = await request.post(`${base}/graphql`, { data: { query: `{ draft: fixtures_by_id(id: ${draftId}) { id opponent } }` } })
+    const byIdBody = await byId.json()
+    expect(byIdBody.data?.draft ?? null).toBeNull()
+    expect(byIdBody.errors?.[0]?.extensions?.code).toBe('FORBIDDEN')
+  } finally { await cleanup(request) }
+})
+
+// Public routes in Directus 12.7.0 that take aggregate, groupBy or meta for fixtures:
+// GET and SEARCH /items/fixtures (and the path variants tested above), /items/fixtures/:id, and /graphql.
+// /graphql/system holds no fixtures, MCP and websockets are off, and /utils/export needs a files create
+// permission that Public lacks to save its output.
+test('public meta=* returns no count metadata', async ({ request }) => {
+  try {
+    const { publishedId, draftId } = await publishedAndDraft(request)
+    const filter = { id: { _in: [publishedId, draftId] } }
+    for (const path of ['/items/fixtures', '/items/fixtures/']) {
+      for (const method of ['GET', 'SEARCH']) {
+        const response = method === 'GET'
+          ? await request.get(`${base}${path}?${new URLSearchParams({ meta: '*', filter: JSON.stringify(filter) })}`)
+          : await request.fetch(`${base}${path}`, { method, data: { query: { meta: '*', filter } } })
+        expect(response.status(), `${method} ${path}`).toBe(200)
+        const body = await response.json()
+        expect(body.data.map((row: { id: number }) => row.id), `${method} ${path}`).toEqual([publishedId])
+        expect.soft(body.meta, `${method} ${path} meta=* must not return metadata`).toBeUndefined()
+      }
+    }
+    const single = await request.get(`${base}/items/fixtures/${publishedId}?meta=*`)
+    expect(single.status()).toBe(200)
+    expect.soft((await single.json()).meta, 'Single item meta=*').toBeUndefined()
+  } finally { await cleanup(request) }
+})
+
 test('staff can manage fixtures and nothing else', async ({ request }) => {
   try {
     const staff = await staffToken(request)
