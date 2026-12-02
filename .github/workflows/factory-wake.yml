@@ -1,0 +1,37 @@
+# Starts the factory worker VM when something it may need to act on happens: a ticket opened,
+# labelled or edited, a comment (on an issue or a PR, e.g. /resume), or a merge to main.
+# The VM stops itself after 30 idle minutes. Signs in to Azure with OIDC, no stored secret; the
+# identity may only read and start that one VM. These events all run on the default branch, which
+# is the only subject the identity trusts, so nothing a pull request changes can use it.
+name: factory-wake
+on:
+  issues:
+    types: [opened, edited, labeled, reopened]
+  issue_comment:
+    types: [created]
+  push:
+    branches: [main]
+permissions:
+  id-token: write
+concurrency:
+  group: factory-wake
+  cancel-in-progress: false
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: a0c9f135-c976-4e0c-924e-393a2d51c7bd
+          tenant-id: 338b7370-bd65-4972-bcec-52c3c0a8ff97
+          subscription-id: db9ff67f-d735-4a59-803b-51516b5fb2a2
+      - name: Start the worker unless it is running
+        run: |
+          state=$(az vm get-instance-view -g rg-fikia-factory -n vm-fikia-factory-w01 \
+            --query "instanceView.statuses[?starts_with(code, 'PowerState/')].code | [0]" -o tsv)
+          echo "worker: $state"
+          case "$state" in
+            PowerState/running|PowerState/starting) ;;
+            *) az vm start -g rg-fikia-factory -n vm-fikia-factory-w01 --no-wait && echo "start requested" ;;
+          esac
