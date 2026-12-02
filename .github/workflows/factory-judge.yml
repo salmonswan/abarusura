@@ -1,13 +1,15 @@
-# Factory judge (installed by pi-factory; source of truth: pi-factory/judge/).
-# Three jobs:
-#   run    executes the PR's own code (install, build, tests) with read-only permissions and no secrets.
-#   scan   runs the scanners on the PR's files; never executes PR code.
-#   judge  decides, using only the judge from the BASE branch, so a PR cannot change its own judge.
+# Factory judge results (installed by pi-factory; source of truth: pi-factory/judge/).
+# This workflow only produces results; it decides nothing. GitHub runs a pull request's own copy of
+# it, so it gets no write permissions and no secrets. The decision is made by factory-decision.yml,
+# which GitHub always runs from the default branch, so a PR cannot change it.
+#   run    executes the PR's own code (install, build, tests).
+#   scan   runs the scanners on the PR's files and on the base branch; never executes PR code.
 name: factory-judge
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+    types: [opened, synchronize, reopened]
+    # Labels and body changes re-decide in factory-decision without re-running tests.
 
 permissions:
   contents: read
@@ -89,73 +91,3 @@ jobs:
           retention-days: 14
           path: results/scan/
           if-no-files-found: error
-
-  judge:
-    name: factory-judge
-    needs: [run, scan]
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Take the judge from the base branch
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: |
-          set -euo pipefail
-          trusted="$RUNNER_TEMP/trusted"; mkdir -p "$trusted"
-          git archive "origin/${BASE_REF}" .factory | tar -x -C "$trusted"
-          echo "TRUSTED=$trusted/.factory" >> "$GITHUB_ENV"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "24"
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: run-results
-          path: results
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: scan-results
-          path: results/scan
-      - name: Decide
-        id: decide
-        env:
-          BASE_REF: ${{ github.base_ref }}
-          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
-          PR_BODY: ${{ github.event.pull_request.body }}
-        run: |
-          set -uo pipefail
-          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
-          # The workflow can be newer than the judge on the base branch (while a judge update is
-          # under review): pass options only if the trusted judge understands them.
-          extra=()
-          if grep -q '"base-scan"' "$TRUSTED/judge/verdict.mjs" && [ -d results/scan/base ]; then extra+=(--base-scan results/scan/base); fi
-          node "$TRUSTED/judge/verdict.mjs" --repo . --base "origin/${BASE_REF}" --head HEAD \
-            --config "$TRUSTED/judge.json" --baseline "$TRUSTED/baseline.json" \
-            --results results --labels "$LABELS" --pr-body-file "$RUNNER_TEMP/pr-body.md" \
-            "${extra[@]}" --out results/judge
-          echo "code=$?" >> "$GITHUB_OUTPUT"
-      - name: Post the report on the PR
-        if: ${{ !cancelled() }}
-        continue-on-error: true # forks get a read-only token; the verdict still stands
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-          REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate --jq '.[] | select(.body | startswith("<!-- factory-judge -->")) | .id' | tail -1)
-          if [ -n "$id" ]; then
-            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@results/judge/report.md > /dev/null
-          else
-            gh api -X POST "repos/$REPO/issues/$PR/comments" -F body=@results/judge/report.md > /dev/null
-          fi
-          cat results/judge/report.md >> "$GITHUB_STEP_SUMMARY"
-      - name: Verdict
-        run: exit ${{ steps.decide.outputs.code }}
