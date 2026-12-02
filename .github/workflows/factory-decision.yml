@@ -15,7 +15,10 @@ on:
     workflows: [factory-judge]
     types: [completed]
   pull_request_target:
-    types: [labeled, unlabeled, edited]
+    # opened/synchronize/reopened: post "pending" at once, so a PR whose results never arrive (for
+    # example because it renamed or removed the results workflow) stays blocked instead of being
+    # satisfied by a fake job of the same name. labeled/unlabeled/edited: re-decide.
+    types: [opened, synchronize, reopened, labeled, unlabeled, edited]
 
 permissions:
   contents: read
@@ -55,7 +58,12 @@ jobs:
             run=$(gh api "repos/$REPO/actions/workflows/factory-judge.yml/runs?head_sha=$sha&status=completed&per_page=1" --jq '.workflow_runs[0].id // empty')
           fi
           if [ -z "$pr" ]; then echo "Not a pull request run; nothing to decide."; echo "SKIP=1" >> "$GITHUB_ENV"; exit 0; fi
-          if [ -z "$run" ]; then echo "No finished results for $sha yet; the results run will trigger this again."; echo "SKIP=1" >> "$GITHUB_ENV"; exit 0; fi
+          if [ -z "$run" ]; then
+            echo "No finished results for $sha yet; the results run will trigger this again."
+            gh api "repos/$REPO/statuses/$sha" -f state=pending -f context=factory-decision \
+              -f description="Waiting for the factory-judge results" -f target_url="${{ github.server_url }}/$REPO/actions/runs/${{ github.run_id }}" > /dev/null
+            echo "SKIP=1" >> "$GITHUB_ENV"; exit 0
+          fi
           base=$(gh api "repos/$REPO/pulls/$pr" --jq .base.ref)
           { echo "PR=$pr"; echo "SHA=$sha"; echo "RESULTS_RUN=$run"; echo "BASE_REF=$base"; echo "SKIP=0"; } >> "$GITHUB_ENV"
           gh api "repos/$REPO/statuses/$sha" -f state=pending -f context=factory-decision \
