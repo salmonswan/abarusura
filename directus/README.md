@@ -91,7 +91,69 @@ Run `sudo nginx -t && sudo systemctl reload nginx` after installing it. Never re
 
 ## Upgrade
 
-Back up the server database first. Run `git pull` in the source checkout and repeat the rsync above, preserving the server `.env`. If the server uses a git checkout instead, pull there. Then on the server:
+Do the steps below in order. Compose commands need the server `.env` in place, because the Compose files interpolate `DB_PASSWORD`. Never print its values.
+
+### 1. Back up
+
+Back up the database before `git pull` and rsync. The dump holds password hashes, tokens and draft fixtures. Keep it outside `/home/phi/abarusura/directus` and outside any git checkout, so rsync and git never touch it, and make it readable by the owner only. Never commit it.
+
+```sh
+mkdir -p /home/phi/abarusura-backups
+chmod 700 /home/phi/abarusura-backups
+cd /home/phi/abarusura/directus
+umask 077
+BACKUP=/home/phi/abarusura-backups/directus-$(date +%Y%m%d-%H%M%S).sql
+docker compose -f docker-compose.yml -f docker-compose.server.yml exec -T db pg_dump -U directus -d directus --clean --if-exists > "$BACKUP"
+chmod 600 "$BACKUP"
+ls -l "$BACKUP"
+```
+
+Check that the file is not empty before you go on. Note the commit or copy of the Compose files that is running now; a rollback needs them. To test the restore steps, load a dump into a throwaway database first, not into production.
+
+### 2. Pull or rsync
+
+Run `git pull` in the source checkout and repeat the rsync above, preserving the server `.env`. If the server uses a git checkout instead, pull there.
+
+### 3. Check proxy variables
+
+Directus 12.7.0 honours `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` for outgoing requests. Check that the server injects none of them into containers before you start the new image:
+
+```sh
+cd /home/phi/abarusura/directus
+docker compose -f docker-compose.yml -f docker-compose.server.yml config | grep -i proxy
+grep -i proxies ~/.docker/config.json
+```
+
+Expect no output from either command. The `config` output contains secrets, so pipe it to `grep` and do not print it whole. If either command finds a proxy setting, remove it, or ask the host owner, before you start Directus.
+
+### 4. Start
+
+```sh
+cd /home/phi/abarusura/directus
+docker compose -f docker-compose.yml -f docker-compose.server.yml up -d --force-recreate directus
+curl -fsS http://127.0.0.1:8065/server/ping
+docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$(docker compose -f docker-compose.yml -f docker-compose.server.yml ps -q directus)" | grep -i proxy
+```
+
+Expect `pong` from `curl` and no output from the last command. It filters the container environment for proxy variables and does not show the rest, which holds secrets. If it finds one, stop `directus` and remove the variable as in step 3.
+
+### What runs at start
+
+The start command runs bootstrap and custom migrations in `migrations/`, applies `schema/snapshot.yaml`, then starts Directus, which loads the `fixture-rules` hook. A plain `up -d` keeps a running container when only those bind-mounted files change. `--force-recreate directus` makes the start command run against the existing database. There is no upgrade step in the admin app.
+
+Starting a new image also runs the Directus core migrations during bootstrap, before the custom `migrations/`. Directus 12.7.0, for example, runs "Add Openrouter Settings". These migrations change the database. That is why the backup comes first, and why a rollback needs both the restored database and the old image.
+
+### Restore or roll back
+
+Restore the backup and run the previous image against it:
+
+```sh
+cd /home/phi/abarusura/directus
+docker compose -f docker-compose.yml -f docker-compose.server.yml stop directus
+docker compose -f docker-compose.yml -f docker-compose.server.yml exec -T db psql -U directus -d directus -v ON_ERROR_STOP=1 -1 < "$BACKUP"
+```
+
+Set `BACKUP` to the dump file from step 1. Then put back the previous Compose files: check out the previous commit in the source checkout and repeat the rsync, or check it out in the server git checkout. The old image must run against the old database. Then recreate `directus` and check it:
 
 ```sh
 cd /home/phi/abarusura/directus
@@ -99,7 +161,12 @@ docker compose -f docker-compose.yml -f docker-compose.server.yml up -d --force-
 curl -fsS http://127.0.0.1:8065/server/ping
 ```
 
-The start command runs bootstrap and custom migrations in `migrations/`, applies `schema/snapshot.yaml`, then starts Directus, which loads the `fixture-rules` hook. A plain `up -d` keeps a running container when only those bind-mounted files change. `--force-recreate directus` makes the start command run against the existing database. There is no upgrade step in the admin app.
+Expect `pong`. If the restore fails on objects the newer image created, drop and recreate the database with `directus` stopped, then load the dump again:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.server.yml exec -T db dropdb -U directus --maintenance-db=postgres directus
+docker compose -f docker-compose.yml -f docker-compose.server.yml exec -T db createdb -U directus --maintenance-db=postgres -O directus directus
+```
 
 ## Schema changes
 
