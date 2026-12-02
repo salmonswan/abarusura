@@ -132,10 +132,14 @@ jobs:
         run: |
           set -uo pipefail
           printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
+          # The workflow can be newer than the judge on the base branch (while a judge update is
+          # under review): pass options only if the trusted judge understands them.
+          extra=()
+          if grep -q '"base-scan"' "$TRUSTED/judge/verdict.mjs" && [ -d results/scan/base ]; then extra+=(--base-scan results/scan/base); fi
           node "$TRUSTED/judge/verdict.mjs" --repo . --base "origin/${BASE_REF}" --head HEAD \
             --config "$TRUSTED/judge.json" --baseline "$TRUSTED/baseline.json" \
             --results results --labels "$LABELS" --pr-body-file "$RUNNER_TEMP/pr-body.md" \
-            --base-scan results/scan/base --out results/judge
+            "${extra[@]}" --out results/judge
           echo "code=$?" >> "$GITHUB_OUTPUT"
       - name: Post the report on the PR
         if: ${{ !cancelled() }}
