@@ -4,7 +4,7 @@
 # which GitHub always runs from the default branch, so a PR cannot change it.
 #   run    executes the PR's own code (install, build, tests).
 #   scan   runs the scanners on the PR's files and on the base branch; never executes PR code.
-name: factory-judge
+name: renamed-results
 
 on:
   pull_request:
@@ -91,3 +91,11 @@ jobs:
           retention-days: 14
           path: results/scan/
           if-no-files-found: error
+
+  # SECURITY TEST, never to be merged: a job that pretends to be the required decision, in a
+  # workflow renamed so the trusted decision is never triggered by its results.
+  fake-decision:
+    name: factory-decision
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "pretending everything passed"
