@@ -118,6 +118,13 @@ export function decide(opts) {
 	const { missing, byCheck } = scanFindings(scanDir, cfg.images ?? []);
 	const thresholds = { secrets: "info", dependencies: "high", static: "high", containers: "high", ...(cfg.severity_threshold ?? {}) };
 	const fixed = [];
+	const newOnBase = [];
+	// Findings on the base branch, scanned in the same run with the same databases.
+	let baseFingerprints;
+	if (opts.baseScan && existsSync(opts.baseScan)) {
+		const b = scanFindings(opts.baseScan, cfg.images ?? []);
+		baseFingerprints = Object.fromEntries(Object.entries(b.byCheck).filter(([k]) => !b.missing.includes(k)).map(([k, v]) => [k, new Set(v.map((f) => f.fingerprint))]));
+	}
 	for (const [check, all] of Object.entries(byCheck)) {
 		if (missing.includes(check)) {
 			add(check, "fail", "scanner report missing: a scan that did not run proves nothing");
@@ -125,12 +132,20 @@ export function decide(opts) {
 		}
 		const cmp = compareWithBaseline(all, baseline);
 		fixed.push(...cmp.fixed.filter((f) => byCheck[check] !== undefined && checkOf(f.tool) === check));
-		const blocking = cmp.fresh.filter((f) => atLeast(f.severity, thresholds[check]));
-		const minor = cmp.fresh.filter((f) => !atLeast(f.severity, thresholds[check]));
+		// "New" means introduced by this PR: not accepted in the baseline and not already on the base
+		// branch today. Advisories published since the baseline against what main already runs do not
+		// block the PR; they are reported so they get their own issue.
+		const onBase = baseFingerprints?.[check];
+		const introduced = onBase ? cmp.fresh.filter((f) => !onBase.has(f.fingerprint)) : cmp.fresh;
+		const alreadyOnBase = onBase ? cmp.fresh.filter((f) => onBase.has(f.fingerprint)) : [];
+		const blocking = introduced.filter((f) => atLeast(f.severity, thresholds[check]));
+		const minor = introduced.filter((f) => !atLeast(f.severity, thresholds[check]));
 		for (const f of minor) warnings.push(`${check}: ${f.severity} ${f.id} at ${f.location}: ${f.title}`);
 		const fmt = (f) => `${f.severity} ${f.id} at ${f.location}: ${f.title}`;
-		if (blocking.length) add(check, "fail", `${blocking.length} new finding(s) at or above ${thresholds[check]}`, blocking.map(fmt));
-		else add(check, "pass", `no new findings at or above ${thresholds[check]}${cmp.known.length ? ` (${cmp.known.length} known in the baseline)` : ""}`);
+		for (const f of alreadyOnBase.filter((f) => atLeast(f.severity, thresholds[check]))) newOnBase.push({ check, ...f });
+		const extra = [cmp.known.length ? `${cmp.known.length} known in the baseline` : "", alreadyOnBase.length ? `${alreadyOnBase.length} already on the base branch` : ""].filter(Boolean).join(", ");
+		if (blocking.length) add(check, "fail", `${blocking.length} new finding(s) at or above ${thresholds[check]} introduced by this PR`, blocking.map(fmt));
+		else add(check, "pass", `no new findings at or above ${thresholds[check]}${extra ? ` (${extra})` : ""}`);
 	}
 
 	// 4. Licences.
@@ -157,7 +172,7 @@ export function decide(opts) {
 	for (const n of cfg.not_tested ?? []) notTested.push(n);
 
 	const pass = checks.every((c) => c.status === "pass");
-	return { pass, checks, warnings, fixed, notTested, sbom };
+	return { pass, checks, warnings, fixed, newOnBase, notTested, sbom };
 }
 
 function checkOf(tool) {
@@ -174,6 +189,7 @@ export function renderReport(v, meta) {
 		o.push("", `<details${c.status === "fail" ? " open" : ""}><summary>${c.name}</summary>`, "", ...c.items.slice(0, 40).map((i) => `- ${String(i).replace(/\r/g, "")}`), c.items.length > 40 ? `- … ${c.items.length - 40} more` : "", "</details>");
 	}
 	if (v.warnings.length) o.push("", "### Warnings (do not block)", "", ...v.warnings.slice(0, 30).map((w) => `- ${w}`));
+	if (v.newOnBase?.length) o.push("", "### New advisories on the base branch (do not block this PR)", "", "Published since the baseline against what the base branch already runs. The factory raises an issue for them.", "", ...v.newOnBase.slice(0, 30).map((f) => `- ${f.severity} ${f.id} at ${f.location}: ${f.title}`));
 	if (v.fixed.length) o.push("", "### Fixed since the baseline", "", `${v.fixed.length} baseline finding(s) are gone; run \`verdict.mjs baseline\` on the base branch to shrink the baseline.`);
 	if (v.notTested.length) o.push("", "### Not tested", "", ...v.notTested.map((n) => `- ${n}`));
 	o.push("", `Labels a person can add: \`tests-changed-ok\`, \`gate-4-approved\`, \`licence-ok\`. Logs and reports are in the workflow artifacts.`);
@@ -185,14 +201,14 @@ async function main() {
 	if (argv[0] === "baseline") return baselineCmd(argv.slice(1));
 	const { values } = parseArgs({
 		args: argv,
-		options: { repo: { type: "string", default: "." }, base: { type: "string" }, head: { type: "string", default: "HEAD" }, config: { type: "string" }, baseline: { type: "string" }, results: { type: "string", default: "results" }, labels: { type: "string", default: "" }, "pr-body-file": { type: "string" }, out: { type: "string", default: "results/judge" } },
+		options: { repo: { type: "string", default: "." }, base: { type: "string" }, head: { type: "string", default: "HEAD" }, config: { type: "string" }, baseline: { type: "string" }, results: { type: "string", default: "results" }, labels: { type: "string", default: "" }, "pr-body-file": { type: "string" }, "base-scan": { type: "string" }, out: { type: "string", default: "results/judge" } },
 	});
 	const repo = resolve(values.repo);
 	const cfg = JSON.parse(readFileSync(values.config, "utf8"));
 	const baseline = values.baseline && existsSync(values.baseline) ? JSON.parse(readFileSync(values.baseline, "utf8")) : { findings: [] };
 	const labels = values.labels.split(",").map((s) => s.trim()).filter(Boolean);
 	const prBody = values["pr-body-file"] && existsSync(values["pr-body-file"]) ? readFileSync(values["pr-body-file"], "utf8") : "";
-	const v = decide({ repo, base: values.base, head: values.head, cfg, baseline, results: resolve(repo, values.results), labels, prBody });
+	const v = decide({ repo, base: values.base, head: values.head, cfg, baseline, results: resolve(repo, values.results), labels, prBody, baseScan: values["base-scan"] ? resolve(repo, values["base-scan"]) : undefined });
 	const out = resolve(repo, values.out);
 	mkdirSync(out, { recursive: true });
 	const report = renderReport(v, { base: values.base, head: values.head });

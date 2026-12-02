@@ -76,7 +76,12 @@ jobs:
           TOOLS: ${{ runner.temp }}/tools
           FACTORY_SCRUB: "1"
           BASE_REF: ${{ github.base_ref }}
-        run: bash "$TRUSTED/judge/scan.sh" . results/scan "$TRUSTED" "origin/${BASE_REF}"
+        run: |
+          bash "$TRUSTED/judge/scan.sh" . results/scan "$TRUSTED" "origin/${BASE_REF}"
+          # The base branch too, with the same databases: a finding only counts as new if this PR
+          # introduced it, not if an advisory was published against what main already runs.
+          git worktree add --quiet --detach "$RUNNER_TEMP/base" "origin/${BASE_REF}"
+          FACTORY_SCRUB=1 bash "$TRUSTED/judge/scan.sh" "$RUNNER_TEMP/base" results/scan/base "$TRUSTED"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
@@ -129,7 +134,8 @@ jobs:
           printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
           node "$TRUSTED/judge/verdict.mjs" --repo . --base "origin/${BASE_REF}" --head HEAD \
             --config "$TRUSTED/judge.json" --baseline "$TRUSTED/baseline.json" \
-            --results results --labels "$LABELS" --pr-body-file "$RUNNER_TEMP/pr-body.md" --out results/judge
+            --results results --labels "$LABELS" --pr-body-file "$RUNNER_TEMP/pr-body.md" \
+            --base-scan results/scan/base --out results/judge
           echo "code=$?" >> "$GITHUB_OUTPUT"
       - name: Post the report on the PR
         if: ${{ !cancelled() }}
