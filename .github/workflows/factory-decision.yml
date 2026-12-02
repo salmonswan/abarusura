@@ -108,7 +108,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          set -uo pipefail
+          # The verdict's exit code is the result, not a step failure: do not stop on it.
+          set +e -uo pipefail
           # Labels and body are read now from the API, not from the event or the results run.
           labels=$(gh api "repos/$REPO/issues/$PR" --jq '[.labels[].name] | join(",")')
           gh api "repos/$REPO/pulls/$PR" --jq '.body // ""' > "$RUNNER_TEMP/pr-body.md"
