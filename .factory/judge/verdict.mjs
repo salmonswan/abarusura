@@ -144,7 +144,8 @@ export function decide(opts) {
 		const fmt = (f) => `${f.severity} ${f.id} at ${f.location}: ${f.title}`;
 		for (const f of alreadyOnBase.filter((f) => atLeast(f.severity, thresholds[check]))) newOnBase.push({ check, ...f });
 		const extra = [cmp.known.length ? `${cmp.known.length} known in the baseline` : "", alreadyOnBase.length ? `${alreadyOnBase.length} already on the base branch` : ""].filter(Boolean).join(", ");
-		if (blocking.length) add(check, "fail", `${blocking.length} new finding(s) at or above ${thresholds[check]} introduced by this PR`, blocking.map(fmt));
+		const whose = onBase ? "introduced by this PR" : "not in the baseline (the base branch was not scanned, so some may already be on it)";
+		if (blocking.length) add(check, "fail", `${blocking.length} new finding(s) at or above ${thresholds[check]}, ${whose}`, blocking.map(fmt));
 		else add(check, "pass", `no new findings at or above ${thresholds[check]}${extra ? ` (${extra})` : ""}`);
 	}
 
