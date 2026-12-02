@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
-const pages = ['/', '/story', '/fixtures', '/academy', '/kabalega-7s', '/partners']
+const pages = ['/', '/story', '/fixtures', '/academy', '/kabalega-7s', '/partners', '/no-such-page']
 
 for (const path of pages) {
   for (const reducedMotion of ['no-preference', 'reduce'] as const) {
