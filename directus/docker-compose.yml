@@ -15,7 +15,7 @@ services:
       retries: 30
 
   directus:
-    image: directus/directus:12.7.0
+    image: directus/directus:12.7.0@sha256:f197911d949a37d882f781b0381955b851c86625435014cd67bdaf3eabcff2a7
     depends_on:
       db:
         condition: service_healthy
