@@ -47,6 +47,30 @@ for (const { path, title, kicker } of pages) {
   })
 }
 
+// The browser clock is set to a year before and a year after the build, so a footer that
+// takes the visitor's year during or after hydration would show the wrong year here.
+for (const offset of [-3, 3]) {
+  test(`footer keeps the build year when the browser clock is ${offset > 0 ? 'ahead' : 'behind'} by ${Math.abs(offset)} years`, async ({ page }) => {
+    const visitorYear = Number(buildYear) + offset
+    await page.clock.setSystemTime(new Date(`${visitorYear}-06-15T09:00:00Z`))
+    const footerLine = `© ${buildYear} Abarusura Rugby Football Club · A member of Uganda Rugby Union · Hoima`
+    const documents: string[] = []
+    page.on('request', (request) => {
+      if (request.resourceType() === 'document') documents.push(new URL(request.url()).pathname)
+    })
+
+    await page.goto('/story')
+    expect(await page.evaluate(() => new Date().getFullYear())).toBe(visitorYear)
+    await expect(page.getByRole('contentinfo')).toHaveText(footerLine)
+
+    // A client-side navigation only happens once the page has hydrated.
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Fixtures', exact: true }).click()
+    await expect(page).toHaveTitle('Fixtures and results · Abarusura RFC')
+    expect(documents).toEqual(['/story'])
+    await expect(page.getByRole('contentinfo')).toHaveText(footerLine)
+  })
+}
+
 test('all six page titles are different', async ({ page }) => {
   const titles = []
   for (const { path } of pages) {
