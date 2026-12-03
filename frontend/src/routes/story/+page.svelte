@@ -1,11 +1,10 @@
 <script lang="ts">
+  import PageHead from '../../lib/components/PageHead.svelte'
   import PageHeader from '../../lib/components/PageHeader.svelte'
   import Story from '../../lib/components/Story.svelte'
 </script>
 
-<svelte:head>
-  <title>Our story · Abarusura RFC</title>
-</svelte:head>
+<PageHead path="/story" />
 
 <PageHeader kicker="SINCE 2025" title="Our story" />
 <Story />

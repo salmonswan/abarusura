@@ -1,14 +1,13 @@
 <script lang="ts">
   import { page } from '$app/state'
+  import PageHead from '../lib/components/PageHead.svelte'
   import PageHeader from '../lib/components/PageHeader.svelte'
   import { errorCopy } from '../lib/error-copy'
 
   const copy = $derived(errorCopy(page.status))
 </script>
 
-<svelte:head>
-  <title>{copy.title} · Abarusura RFC</title>
-</svelte:head>
+<PageHead path={page.url.pathname} title="{copy.title} · Abarusura RFC" description={copy.description} />
 
 <PageHeader kicker={copy.kicker} title={copy.title} />
 
