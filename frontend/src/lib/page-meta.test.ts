@@ -1,11 +1,20 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative, sep } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { parse } from 'svelte/compiler'
 import { describe, expect, it } from 'vitest'
 import { errorCopy } from './error-copy'
 import { pageMeta, pageUrl, SITE_ORIGIN } from './page-meta'
 
-const routesDir = join(import.meta.dirname, '..', 'routes')
+const libDir = import.meta.dirname
+const routesDir = join(libDir, '..', 'routes')
+const sharedPageHead = resolve(libDir, 'components', 'PageHead.svelte')
+
+/** The file an import specifier in `file` points to, or undefined for a package import. */
+function resolveImport(specifier: string, file: string): string | undefined {
+  if (specifier === '$lib' || specifier.startsWith('$lib/')) return resolve(libDir, specifier.slice('$lib/'.length))
+  if (specifier.startsWith('./') || specifier.startsWith('../')) return resolve(dirname(file), specifier)
+  return undefined
+}
 
 /** Every +page.svelte under src/routes, mapped to its path ("/" or "/story"). */
 function routeFiles(dir: string = routesDir): { path: string; file: string }[] {
@@ -41,7 +50,7 @@ function allNodes(node: unknown): TemplateNode[] {
  * static `path` equal to its own path, and sets no <svelte:head> of its own. Commented-out
  * tags, tags inside {#if} or other blocks, and text in strings do not count.
  */
-function pageHeadProblems(source: string, path: string): string[] {
+function pageHeadProblems(source: string, path: string, file: string): string[] {
   const ast = parse(source, { modern: true })
   const problems: string[] = []
 
@@ -49,12 +58,12 @@ function pageHeadProblems(source: string, path: string): string[] {
     (statement) =>
       statement.type === 'ImportDeclaration' &&
       typeof statement.source.value === 'string' &&
-      statement.source.value.endsWith('/components/PageHead.svelte') &&
+      resolveImport(statement.source.value, file) === sharedPageHead &&
       statement.specifiers.some(
         (specifier) => specifier.type === 'ImportDefaultSpecifier' && specifier.local.name === 'PageHead',
       ),
   )
-  if (imports.length === 0) problems.push('does not import PageHead from lib/components/PageHead.svelte')
+  if (imports.length === 0) problems.push('does not import PageHead from the shared src/lib/components/PageHead.svelte')
 
   const everywhere = allNodes(ast.fragment)
   const topLevel = ast.fragment.nodes as unknown as TemplateNode[]
@@ -108,45 +117,62 @@ describe('pageMeta', () => {
   for (const route of routeFiles()) {
     it(`${route.path} uses PageHead with its own path and no head of its own`, () => {
       const source = readFileSync(route.file, 'utf8')
-      expect(pageHeadProblems(source, route.path), `${route.path} must render <PageHead path="${route.path}" />`).toEqual([])
+      expect(pageHeadProblems(source, route.path, route.file), `${route.path} must render <PageHead path="${route.path}" />`).toEqual([])
     })
   }
 
   describe('route head check', () => {
     const script = `<script lang="ts">\n  import PageHead from '../../lib/components/PageHead.svelte'\n</script>\n`
+    const storyFile = join(routesDir, 'story', '+page.svelte')
+    const check = (source: string, path: string) => pageHeadProblems(source, path, storyFile)
+
+    it('accepts a route that imports PageHead through $lib', () => {
+      const source = `<script lang="ts">\n  import PageHead from '$lib/components/PageHead.svelte'\n</script>\n<PageHead path="/story" />`
+      expect(check(source, '/story')).toEqual([])
+    })
+
+    it('rejects a route that imports a PageHead component of its own', () => {
+      const source = `<script lang="ts">\n  import PageHead from './components/PageHead.svelte'\n</script>\n<PageHead path="/story" />`
+      expect(check(source, '/story')).not.toEqual([])
+    })
+
+    it('rejects a route that imports PageHead from another lib folder', () => {
+      const source = `<script lang="ts">\n  import PageHead from '../../other/components/PageHead.svelte'\n</script>\n<PageHead path="/story" />`
+      expect(check(source, '/story')).not.toEqual([])
+    })
 
     it('accepts a route that renders PageHead with its own path', () => {
-      expect(pageHeadProblems(`${script}<PageHead path="/story" />\n<p>Body</p>`, '/story')).toEqual([])
+      expect(check(`${script}<PageHead path="/story" />\n<p>Body</p>`, '/story')).toEqual([])
     })
 
     it('rejects a route whose PageHead tag is commented out', () => {
-      expect(pageHeadProblems(`${script}<!-- <PageHead path="/story" /> -->\n<p>Body</p>`, '/story')).not.toEqual([])
+      expect(check(`${script}<!-- <PageHead path="/story" /> -->\n<p>Body</p>`, '/story')).not.toEqual([])
     })
 
     it('rejects a route that only mentions PageHead in text or script', () => {
       const source = `<script lang="ts">\n  import PageHead from '../../lib/components/PageHead.svelte'\n  const note = '<PageHead path="/story" />'\n</script>\n<p>{note}</p>`
-      expect(pageHeadProblems(source, '/story')).not.toEqual([])
+      expect(check(source, '/story')).not.toEqual([])
     })
 
     it('rejects a route that renders PageHead only inside a block', () => {
-      expect(pageHeadProblems(`${script}{#if false}<PageHead path="/story" />{/if}`, '/story')).not.toEqual([])
+      expect(check(`${script}{#if false}<PageHead path="/story" />{/if}`, '/story')).not.toEqual([])
     })
 
     it('rejects a route that uses another path', () => {
-      expect(pageHeadProblems(`${script}<PageHead path="/" />`, '/story')).not.toEqual([])
+      expect(check(`${script}<PageHead path="/" />`, '/story')).not.toEqual([])
     })
 
     it('rejects a route that does not import PageHead', () => {
-      expect(pageHeadProblems(`<PageHead path="/story" />`, '/story')).not.toEqual([])
+      expect(check(`<PageHead path="/story" />`, '/story')).not.toEqual([])
     })
 
     it('rejects a route with its own svelte:head', () => {
       const source = `${script}<PageHead path="/story" />\n<svelte:head><title>x</title></svelte:head>`
-      expect(pageHeadProblems(source, '/story')).not.toEqual([])
+      expect(check(source, '/story')).not.toEqual([])
     })
 
     it('rejects a route that renders PageHead twice', () => {
-      expect(pageHeadProblems(`${script}<PageHead path="/story" />\n<PageHead path="/story" />`, '/story')).not.toEqual([])
+      expect(check(`${script}<PageHead path="/story" />\n<PageHead path="/story" />`, '/story')).not.toEqual([])
     })
   })
 
