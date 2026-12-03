@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { buildYear } from './support/build-year'
 
 test('an unknown address shows the site page not found with a 404 status', async ({ page }) => {
   const response = await page.goto('/no-such-page')
@@ -10,7 +11,7 @@ test('an unknown address shows the site page not found with a 404 status', async
   await expect(header.getByRole('link', { name: 'Abarusura RFC', exact: true })).toHaveAttribute('href', '/')
   await expect(header.getByRole('navigation', { name: 'Main' })).toBeVisible()
   await expect(header.getByRole('link', { name: 'Join the club', exact: true })).toHaveAttribute('href', '/story')
-  await expect(page.getByRole('contentinfo')).toHaveText('Abarusura Rugby Football Club · A member of Uganda Rugby Union · Hoima')
+  await expect(page.getByRole('contentinfo')).toHaveText(`© ${buildYear} Abarusura Rugby Football Club · A member of Uganda Rugby Union · Hoima`)
 
   const main = page.getByRole('main')
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)

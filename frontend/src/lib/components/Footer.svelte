@@ -1,4 +1,8 @@
-<footer>Abarusura Rugby Football Club · A member of Uganda Rugby Union · Hoima</footer>
+<script lang="ts">
+  let { text }: { text: string } = $props()
+</script>
+
+<footer>{text}</footer>
 
 <style>
   footer {
