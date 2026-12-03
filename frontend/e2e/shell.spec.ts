@@ -26,7 +26,7 @@ for (const { path, title, kicker } of pages) {
     const hrefs = await nav.getByRole('link').evaluateAll((links) => links.map((link) => link.getAttribute('href')))
     expect(hrefs).toEqual(['/story', '/fixtures', '/academy', '/kabalega-7s', '/partners'])
     await expect(header.getByRole('link', { name: 'Join the club', exact: true })).toHaveAttribute('href', '/story')
-    await expect(page.getByRole('contentinfo')).toHaveText(`© ${buildYear} Abarusura Rugby Football Club · A member of Uganda Rugby Union · Hoima`)
+    await expect(page.getByRole('contentinfo')).toHaveText(`© ${buildYear} Abarusura Rugby Football Club · A member of Uganda Rugby Union · Hoima, Uganda`)
     if (kicker) {
       const stripe = page.locator('.stripe')
       await expect(stripe).toHaveCount(1)
@@ -53,7 +53,7 @@ for (const offset of [-3, 3]) {
   test(`footer keeps the build year when the browser clock is ${offset > 0 ? 'ahead' : 'behind'} by ${Math.abs(offset)} years`, async ({ page }) => {
     const visitorYear = Number(buildYear) + offset
     await page.clock.setSystemTime(new Date(`${visitorYear}-06-15T09:00:00Z`))
-    const footerLine = `© ${buildYear} Abarusura Rugby Football Club · A member of Uganda Rugby Union · Hoima`
+    const footerLine = `© ${buildYear} Abarusura Rugby Football Club · A member of Uganda Rugby Union · Hoima, Uganda`
     const documents: string[] = []
     page.on('request', (request) => {
       if (request.resourceType() === 'document') documents.push(new URL(request.url()).pathname)
