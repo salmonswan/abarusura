@@ -10,15 +10,21 @@ The public website of Abarusura RFC, a community rugby club in Hoima: a static S
 
 ## Run locally
 
-You need Node 24 and Docker.
+You need Node 24 and Docker. `make-env.sh` writes `directus/.env` from the owner's secrets in `pass`. Without that store, use `CI=1 ./make-env.sh` for random local values.
+
+Start Directus on port 8065 with one of these lines (the first needs the `pass` store):
 
 ```sh
-cd directus && ./make-env.sh && docker compose up -d   # Directus on port 8065
-cd ../frontend && nvm use && npm ci
-npm run dev
+cd directus && ./make-env.sh && docker compose up -d
+cd directus && CI=1 ./make-env.sh && docker compose up -d
 ```
 
-`make-env.sh` writes `directus/.env` and reads the owner's secrets from `pass`. Without that store, run `CI=1 ./make-env.sh` to use random local values.
+Then, from the repo root, start the site:
+
+```sh
+cd frontend && nvm use && npm ci
+npm run dev
+```
 
 The site reads Directus at `VITE_DIRECTUS_URL`, which defaults to `http://localhost:8065`.
 
