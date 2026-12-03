@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test'
 
+// The footer year is the build year in Kampala time. The build and this run share a year.
+const kampalaYear = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Kampala', year: 'numeric' }).format(new Date())
+
 test('an unknown address shows the site page not found with a 404 status', async ({ page }) => {
   const response = await page.goto('/no-such-page')
   expect(response?.status()).toBe(404)
@@ -10,7 +13,7 @@ test('an unknown address shows the site page not found with a 404 status', async
   await expect(header.getByRole('link', { name: 'Abarusura RFC', exact: true })).toHaveAttribute('href', '/')
   await expect(header.getByRole('navigation', { name: 'Main' })).toBeVisible()
   await expect(header.getByRole('link', { name: 'Join the club', exact: true })).toHaveAttribute('href', '/story')
-  await expect(page.getByRole('contentinfo')).toHaveText('Abarusura Rugby Football Club · A member of Uganda Rugby Union · Hoima')
+  await expect(page.getByRole('contentinfo')).toHaveText(`© ${kampalaYear} Abarusura Rugby Football Club · A member of Uganda Rugby Union · Hoima`)
 
   const main = page.getByRole('main')
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)

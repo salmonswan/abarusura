@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test'
 
+// The footer year is the build year in Kampala time. The build and this run share a year.
+const kampalaYear = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Kampala', year: 'numeric' }).format(new Date())
+
 const pages = [
   { path: '/', title: 'Abarusura RFC' },
   { path: '/story', title: 'Our story · Abarusura RFC', kicker: 'SINCE 2025' },
@@ -25,7 +28,7 @@ for (const { path, title, kicker } of pages) {
     const hrefs = await nav.getByRole('link').evaluateAll((links) => links.map((link) => link.getAttribute('href')))
     expect(hrefs).toEqual(['/story', '/fixtures', '/academy', '/kabalega-7s', '/partners'])
     await expect(header.getByRole('link', { name: 'Join the club', exact: true })).toHaveAttribute('href', '/story')
-    await expect(page.getByRole('contentinfo')).toHaveText('Abarusura Rugby Football Club · A member of Uganda Rugby Union · Hoima')
+    await expect(page.getByRole('contentinfo')).toHaveText(`© ${kampalaYear} Abarusura Rugby Football Club · A member of Uganda Rugby Union · Hoima`)
     if (kicker) {
       const stripe = page.locator('.stripe')
       await expect(stripe).toHaveCount(1)

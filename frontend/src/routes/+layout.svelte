@@ -3,7 +3,7 @@
   import { onNavigate } from '$app/navigation'
   import Header from '../lib/components/Header.svelte'
   import Footer from '../lib/components/Footer.svelte'
-  let { children } = $props()
+  let { children, data } = $props()
 
   onNavigate((navigation) => {
     if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -22,4 +22,4 @@
 <main id="main" tabindex="-1">
   {@render children()}
 </main>
-<Footer />
+<Footer text={data.footer} />
