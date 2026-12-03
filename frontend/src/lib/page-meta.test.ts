@@ -16,6 +16,18 @@ function resolveImport(specifier: string, file: string): string | undefined {
   return undefined
 }
 
+/**
+ * The URL path for a route folder relative to src/routes ("" or "story"). Route groups,
+ * folders named in parentheses such as "(club)", are not part of the URL.
+ */
+function routePath(relativeDir: string): string {
+  const segments = relativeDir
+    .split(/[\\/]/)
+    .filter(Boolean)
+    .filter((segment) => !/^\(.*\)$/.test(segment))
+  return `/${segments.join('/')}`
+}
+
 /** Every +page.svelte under src/routes, mapped to its path ("/" or "/story"). */
 function routeFiles(dir: string = routesDir): { path: string; file: string }[] {
   const found: { path: string; file: string }[] = []
@@ -23,8 +35,7 @@ function routeFiles(dir: string = routesDir): { path: string; file: string }[] {
     const full = join(dir, entry.name)
     if (entry.isDirectory()) found.push(...routeFiles(full))
     else if (entry.name === '+page.svelte') {
-      const rel = relative(routesDir, dir).split(sep).filter(Boolean).join('/')
-      found.push({ path: `/${rel}`, file: full })
+      found.push({ path: routePath(relative(routesDir, dir)), file: full })
     }
   }
   return found
@@ -173,6 +184,23 @@ describe('pageMeta', () => {
 
     it('rejects a route that renders PageHead twice', () => {
       expect(check(`${script}<PageHead path="/story" />\n<PageHead path="/story" />`, '/story')).not.toEqual([])
+    })
+  })
+
+  describe('route path', () => {
+    it('maps the routes folder to /', () => {
+      expect(routePath('')).toBe('/')
+    })
+
+    it('maps nested folders to their path', () => {
+      expect(routePath('story')).toBe('/story')
+      expect(routePath(['club', 'story'].join(sep))).toBe('/club/story')
+    })
+
+    it('leaves route groups out of the path', () => {
+      expect(routePath('(club)')).toBe('/')
+      expect(routePath(['(club)', 'story'].join(sep))).toBe('/story')
+      expect(routePath(['(club)', 'teams', '(senior)', 'men'].join(sep))).toBe('/teams/men')
     })
   })
 
