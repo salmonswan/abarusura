@@ -1,5 +1,5 @@
 /** The club line in the footer, after the copyright year. */
-export const FOOTER_TEXT = 'Abarusura Rugby Football Club · A member of Uganda Rugby Union · Hoima'
+export const FOOTER_TEXT = 'Abarusura Rugby Football Club · A member of Uganda Rugby Union · Hoima, Uganda'
 
 const yearFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Kampala', year: 'numeric' })
 
