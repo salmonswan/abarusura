@@ -12,3 +12,15 @@ export function kampalaYear(now: Date): number {
 export function footerText(now: Date): string {
   return `© ${kampalaYear(now)} ${FOOTER_TEXT}`
 }
+
+/**
+ * The build time, read from the SvelteKit build version (`version` from `$app/env`).
+ * SvelteKit sets it once per build to `Date.now()` and bakes it into the server and the
+ * client bundles, so every page, the 404 page and the hydrated client share one instant.
+ * Throws if the version is not a millisecond timestamp, so a changed `version.name`
+ * breaks the build instead of showing a wrong year.
+ */
+export function buildInstant(version: string): Date {
+  if (!/^\d+$/.test(version)) throw new Error(`Build version "${version}" is not a timestamp`)
+  return new Date(Number(version))
+}
