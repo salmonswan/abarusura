@@ -205,6 +205,8 @@ test('reduced motion turned off keeps a chosen pause', async ({ page }) => {
 })
 
 test('play uses only the time left before pause', async ({ page }) => {
+  // Freeze before loading so hydration, clicks and assertions cannot consume slideshow time.
+  await page.clock.pauseAt(new Date('2026-11-18T00:00:01Z'))
   await page.goto('/')
   await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
   await page.clock.runFor(2000)
