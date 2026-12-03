@@ -9,6 +9,7 @@ describe('errorCopy', () => {
       kicker: 'ERROR 404',
       title: 'Page not found',
       sentence: 'The address may be mistyped, or the page has moved.',
+      description: 'This page of the Abarusura RFC site could not be found.',
     })
   })
 
@@ -18,6 +19,7 @@ describe('errorCopy', () => {
         kicker: 'SORRY',
         title: 'Something went wrong',
         sentence: 'Something broke on our side, so please try again soon.',
+        description: 'Something went wrong on the Abarusura RFC site.',
       })
     })
   }
@@ -32,6 +34,10 @@ describe('errorCopy', () => {
       expect(sentence.length).toBeLessThanOrEqual(80)
     })
   }
+
+  it('gives different descriptions for not found and other errors', () => {
+    expect(errorCopy(404).description).not.toBe(errorCopy(500).description)
+  })
 
   for (const status of [500, 503, 400, 0]) {
     it(`never mentions a status code or a stack for ${status}`, () => {
