@@ -42,7 +42,7 @@ A 12px band of diagonal red and navy stripes, `repeating-linear-gradient(135deg,
   3. The stripe.
   4. The values band: Discipline, Integrity, Determination, Dedication, Diligence. Unlit values are `#6f7799`, lit values white, at 24px or larger.
   5. Three story links: The name, The academy, Kabalega 7s.
-  6. The footer: "Abarusura Rugby Football Club · A member of Uganda Rugby Union · Hoima".
+  6. The footer: "© YEAR Abarusura Rugby Football Club · A member of Uganda Rugby Union · Hoima". YEAR is the year the site is built, in Kampala time.
 - **Fixtures:** a page header with the season kicker, the stripe, the tabs All, Men, Women and Academy, then fixtures grouped by month. Each row has the date and time, the match or score, the team and home or away, and a pill (Upcoming, Won, Lost, Drawn, Played).
   - The pill comes from the data: both scores set gives Won, Lost or Drawn. Without both scores, kick-off passed gives Played and kick-off still ahead gives Upcoming. One score alone counts as unscored.
   - The match line puts the home side first: "Abarusura v Fort Portal" at home, "Kasese 19 - 17 Abarusura" away. An event with a title shows the title.
