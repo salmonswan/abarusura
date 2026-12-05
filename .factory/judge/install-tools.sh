@@ -19,6 +19,8 @@ while read -r kind name a b c; do
       touch "$dest/bin/.$name.$version"
       echo "installed $name $version" ;;
     image)
+      # Hosts without Docker access (the factory's workers) run these tools another way.
+      [ "${TOOLS_SKIP_IMAGES:-}" = 1 ] && continue
       ok=0; for try in 1 2 3; do docker pull -q "$a" >/dev/null && { ok=1; break; }; sleep $((try * 5)); done
       [ $ok = 1 ] || { echo "could not pull $a" >&2; exit 1; }
       echo "pulled $a" ;;

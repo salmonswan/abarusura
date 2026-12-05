@@ -27,9 +27,15 @@ fi
 
 # Dependencies and licences (licence data from deps.dev; no install needed).
 allow=$(node -e 'import("'"$judge"'/lib/licences.mjs").then(m=>console.log(m.osvAllowlist()))')
-osv-scanner scan source -r --config "$judge/osv-scanner.toml" --licenses="$allow" --format json \
-  --output-file "$out/osv.json" . > "$out/osv.log" 2>&1
-code=$?; [ $code -le 1 ] || { echo "osv-scanner failed ($code)"; rm -f "$out/osv.json"; }
+# Time-limited: its licence lookups go over the network and a stalled connection never times out
+# by itself (seen 2026-12-04: a job waited 37 minutes). A timeout is retried once.
+osv() {
+  timeout -k 30 600 osv-scanner scan source -r --config "$judge/osv-scanner.toml" --licenses="$allow" --format json \
+    --output-file "$out/osv.json" . > "$out/osv.log" 2>&1
+}
+osv; code=$?
+if [ $code -ge 124 ]; then echo "osv-scanner timed out; trying once more"; osv; code=$?; fi
+[ $code -le 1 ] || { echo "osv-scanner failed ($code)"; rm -f "$out/osv.json"; }
 
 # Static analysis with the pinned semgrep: the image in CI, or the same version installed
 # locally (FACTORY_SEMGREP=local) where the image cannot be pulled. Ignore list from the trusted judge.
