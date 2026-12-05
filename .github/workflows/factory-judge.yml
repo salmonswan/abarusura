@@ -44,7 +44,10 @@ jobs:
       - name: Run the project's commands
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: node "$TRUSTED/judge/run.mjs" --config "$TRUSTED/judge.json" --repo . --out results --base "origin/${BASE_REF}"
+        # --base only for a judge that knows it: a PR updating an older judge must still be judged.
+        run: |
+          base=(); grep -qF 'base: { type: "string" }' "$TRUSTED/judge/run.mjs" && base=(--base "origin/${BASE_REF}")
+          node "$TRUSTED/judge/run.mjs" --config "$TRUSTED/judge.json" --repo . --out results "${base[@]}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
