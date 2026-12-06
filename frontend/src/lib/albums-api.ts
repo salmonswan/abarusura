@@ -92,6 +92,20 @@ export async function loadAlbums(fetchFn: typeof fetch = fetch, base = directusU
 }
 
 /**
+ * The latest published album, or null if none is published. The latest is the one with the
+ * newest date; match and event albums count the same, and on a shared date the lower id wins.
+ * Drafts are never returned. Only one row and at most its first photo (in staff order) are
+ * requested, to keep phone data small.
+ */
+export async function loadLatestAlbum(fetchFn: typeof fetch = fetch, base = directusUrl(), timeoutMs = 10_000): Promise<Album | null> {
+  const albums = await albumRows([
+    'fields=id,title,kind,date,photos.directus_files_id', 'filter[status][_eq]=published', 'sort=-date,id', 'limit=1',
+    'deep[photos][_limit]=1', 'deep[photos][_sort]=sort,id',
+  ], fetchFn, base, timeoutMs)
+  return albums[0] ?? null
+}
+
+/**
  * One published album by the id from a page address, or null if there is none. An id that is
  * not a whole number from 1 to 2147483647 gives null without a request.
  */

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { loadAlbum, loadAlbums, type Album } from './albums-api'
+import { loadAlbum, loadAlbums, loadLatestAlbum, type Album } from './albums-api'
 
 afterEach(() => vi.useRealTimers())
 
@@ -202,6 +202,59 @@ describe('loadAlbum', () => {
     })
     const rejection = expect(pending).rejects.toThrow()
     await vi.advanceTimersByTimeAsync(10000)
+    await rejection
+    expect(vi.getTimerCount()).toBe(0)
+  })
+})
+
+describe('loadLatestAlbum', () => {
+  it('asks for one published album, newest date first then lowest id, with at most its first photo in staff order', async () => {
+    let requested = ''
+    let signal: AbortSignal | null | undefined
+    const fetchFn: typeof fetch = async (input, init) => {
+      requested = String(input)
+      signal = init?.signal
+      return Response.json({ data: [row({ description: undefined, highlights: undefined, photos: [{ directus_files_id: fileA }] })] })
+    }
+    expect(await loadLatestAlbum(fetchFn, 'https://cms.example.org')).toEqual({
+      id: 4, title: 'Kabalega 7s', kind: 'event', date: '2026-11-28', description: null,
+      photos: [`https://cms.example.org/album-photos/${fileA}`], highlights: [],
+    })
+    const url = new URL(requested)
+    expect(url.origin + url.pathname).toBe('https://cms.example.org/items/albums')
+    expect(url.searchParams.get('filter[status][_eq]')).toBe('published')
+    expect(url.searchParams.get('fields')).toBe('id,title,kind,date,photos.directus_files_id')
+    expect(url.searchParams.get('sort')).toBe('-date,id')
+    expect(url.searchParams.get('limit')).toBe('1')
+    expect(url.searchParams.get('deep[photos][_limit]')).toBe('1')
+    expect(url.searchParams.get('deep[photos][_sort]')).toBe('sort,id')
+    expect(signal).toBeInstanceOf(AbortSignal)
+  })
+  it('returns null when there is no published album', async () => {
+    expect(await loadLatestAlbum(async () => Response.json({ data: [] }), 'https://cms.example.org')).toBeNull()
+  })
+  it('returns null when the row is not valid', async () => {
+    expect(await loadLatestAlbum(async () => Response.json({ data: [row({ kind: 'party' })] }), 'https://cms.example.org')).toBeNull()
+  })
+  it('throws for a failed HTTP response', async () => {
+    await expect(loadLatestAlbum(async () => new Response(null, { status: 500 }))).rejects.toThrow()
+  })
+  it.each([{}, { data: null }, { data: {} }])('throws when data is not an array: %j', async (body) => {
+    await expect(loadLatestAlbum(async () => Response.json(body))).rejects.toThrow()
+  })
+  it('aborts a stalled request at ten seconds and clears the timer', async () => {
+    vi.useFakeTimers()
+    const pending = loadLatestAlbum((_input, init) => {
+      const { promise, reject } = Promise.withResolvers<Response>()
+      init?.signal?.addEventListener('abort', () => reject(init.signal?.reason), { once: true })
+      return promise
+    })
+    let settled = false
+    void pending.then(() => { settled = true }, () => { settled = true })
+    const rejection = expect(pending).rejects.toThrow()
+    await vi.advanceTimersByTimeAsync(9999)
+    expect(settled).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
     await rejection
     expect(vi.getTimerCount()).toBe(0)
   })
