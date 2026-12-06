@@ -378,3 +378,57 @@ test('public cannot create, change or delete albums, photo links or files', asyn
     expect((await request.get(`${base}/files/${file}`, { headers: headers(admin) })).status()).toBe(200)
   } finally { await cleanup(request) }
 })
+
+test('the photo route serves a gallery thumbnail at most 480px wide, with the same gating and headers', async ({ request }) => {
+  try {
+    const marker = `GPS-${randomBytes(8).toString('hex')}`
+    const wide = await newFile(request, staff, png(2000, 8, { seed: 5, exif: exifWith(marker) }))
+    const small = await newFile(request, staff, png(300, 8, { seed: 6, exif: exifWith(marker) }))
+    const draftFile = await newFile(request, staff)
+    const unlinked = await newFile(request, staff)
+    await newAlbum(request, staff, album({ status: 'published', photos: [{ directus_files_id: wide, sort: 1 }, { directus_files_id: small, sort: 2 }] }))
+    await newAlbum(request, staff, album({ photos: [{ directus_files_id: draftFile, sort: 1 }] }))
+    const thumb = (id: string, query = 'size=thumb') => `${photoRoute(id)}?${query}`
+    const sameHeaders = (response: APIResponse) => {
+      const { 'content-type': type, 'cache-control': cache, 'content-security-policy': csp, 'x-content-type-options': nosniff,
+        'cross-origin-resource-policy': corp } = response.headers()
+      return { type, cache, csp, nosniff, corp }
+    }
+    const full = await request.get(photoRoute(wide))
+    expect(full.status()).toBe(200)
+    expect(webpWidth(await full.body()), 'Without size the route serves the 1600px copy').toBe(1600)
+    for (const [file, width] of [[wide, 480], [small, 300]] as const) {
+      const response = await request.get(thumb(file))
+      expect(response.status()).toBe(200)
+      expect(sameHeaders(response), 'The thumbnail has the headers and cache of the full photo').toEqual(sameHeaders(full))
+      expect(response.headers()['content-type']).toBe('image/webp')
+      const body = await response.body()
+      expect(webpWidth(body), 'At most 480px wide, and small photos are not enlarged').toBe(width)
+      const text = body.toString('latin1')
+      expect(text, 'No metadata marker').not.toContain(marker)
+      expect(text, 'No EXIF chunk').not.toContain('EXIF')
+      expect(text).not.toContain('Exif')
+    }
+    for (const query of ['size=thumb&width=2000', 'size=thumb&format=png', 'size=thumb&transforms=[["resize",{"width":3000}]]', 'size=thumb&quality=100']) {
+      const response = await request.get(thumb(wide, query))
+      expect(response.status(), query).toBe(200)
+      expect(response.headers()['content-type'], query).toBe('image/webp')
+      expect(webpWidth(await response.body()), `${query} is ignored`).toBe(480)
+    }
+    const refused = await request.get(photoRoute(randomUUID()))
+    const answer = { status: refused.status(), body: await refused.text() }
+    expect(answer.status).toBe(404)
+    for (const url of [
+      thumb(draftFile), thumb(unlinked), thumb(randomUUID()),
+      thumb(wide, 'size=huge'), thumb(wide, 'size=thumb&size=thumb'), thumb(wide, 'size=full'), thumb(wide, 'size='),
+      thumb(wide, 'size=THUMB'), thumb(wide, 'size=480'),
+    ]) {
+      const response = await request.get(url)
+      expect({ status: response.status(), body: await response.text() }, `${url} gets the standard 404`).toEqual(answer)
+    }
+    expect((await request.head(thumb(draftFile))).status()).toBe(404)
+    for (const path of [`/assets/${wide}`, `/assets/${wide}?width=480`, `/assets/${wide}?key=system-small-cover`]) {
+      expect((await request.get(`${base}${path}`)).status(), `${path} must refuse Public`).toBe(403)
+    }
+  } finally { await cleanup(request) }
+})

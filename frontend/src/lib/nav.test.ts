@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { isCurrent, navItems } from './nav'
 
 describe('navItems', () => {
-  it('lists the five destinations in header order', () => {
+  it('lists the six destinations in header order', () => {
     expect(navItems).toEqual([
       { label: 'Our story', href: '/story' },
       { label: 'Fixtures', href: '/fixtures' },
+      { label: 'Gallery', href: '/gallery' },
       { label: 'Academy', href: '/academy' },
       { label: 'Kabalega 7s', href: '/kabalega-7s' },
       { label: 'Partners', href: '/partners' },
