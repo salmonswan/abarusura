@@ -515,6 +515,64 @@ test('on a phone the viewer loads the web copy of the photo shown and its neighb
   } finally { await cleanup(request) }
 })
 
+test('on a phone, closing the viewer far down a long album keeps the album scroll and focuses the last photo shown', async ({ page, request }) => {
+  test.setTimeout(120_000)
+  try {
+    const { id } = await newAlbumWithPhotos(request, 16)
+    const albumName = await albumTitle(request, id)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`/gallery/album?id=${id}`)
+    const region = page.getByRole('region', { name: 'Photos' })
+    await expect(region.locator('img')).toHaveCount(16)
+    const thumb = (n: number) => region.getByRole('button', { name: `Photo ${n} of 16, ${albumName}`, exact: true })
+
+    for (const close of ['Escape', 'Close'] as const) {
+      await page.evaluate(() => window.scrollTo(0, 0))
+      const scrollBefore = await page.evaluate(() => window.scrollY)
+      await thumb(1).click()
+      const dialog = page.getByRole('dialog', { name: albumName })
+      for (let step = 0; step < 11; step += 1) await page.keyboard.press('ArrowRight')
+      await expect(dialog.getByRole('img')).toHaveAttribute('alt', `Photo 12 of 16, ${albumName}`)
+      expect(await thumb(12).evaluate((button) => button.getBoundingClientRect().top > window.innerHeight), 'Photo 12 is below the screen').toBe(true)
+      if (close === 'Escape') await page.keyboard.press('Escape')
+      else await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await expect(thumb(12), `${close}: focus is on the photo last shown`).toBeFocused()
+      await page.waitForTimeout(200)
+      expect(await page.evaluate(() => window.scrollY), `${close}: the album does not scroll`).toBe(scrollBefore)
+    }
+  } finally { await cleanup(request) }
+})
+
+test('at 320 by 256 (400% zoom) the viewer with a 255-character wide title keeps its controls and the photo in view', async ({ page, request }) => {
+  try {
+    const longTitle = `${'W'.repeat(243)}${randomBytes(6).toString('hex')}`
+    expect(longTitle).toHaveLength(255)
+    const { id } = await newAlbumWithPhotos(request, 3, { title: longTitle })
+    await page.setViewportSize({ width: 320, height: 256 })
+    await page.goto(`/gallery/album?id=${id}`)
+    await page.getByRole('region', { name: 'Photos' }).getByRole('button', { name: `Photo 2 of 3, ${longTitle}`, exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: longTitle })
+    await expect.poll(() => viewerImagesLoaded(page)).toBe(true)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+
+    for (const name of ['Close', 'Previous photo', 'Next photo']) {
+      const control = await dialog.getByRole('button', { name, exact: true }).boundingBox()
+      expect(control!.height, name).toBeGreaterThanOrEqual(44)
+      expect(control!.y, name).toBeGreaterThanOrEqual(0)
+      expect(control!.y + control!.height, name).toBeLessThanOrEqual(256)
+      expect(control!.x, name).toBeGreaterThanOrEqual(0)
+      expect(control!.x + control!.width, name).toBeLessThanOrEqual(320)
+    }
+    const caption = await dialog.getByText('Photo 2 of 3', { exact: true }).boundingBox()
+    expect(caption!.y + caption!.height).toBeLessThanOrEqual(256)
+    const photo = await dialog.getByRole('img').boundingBox()
+    expect(photo!.height, 'The photo keeps some space').toBeGreaterThanOrEqual(48)
+    expect(photo!.y).toBeGreaterThanOrEqual(0)
+    expect(photo!.y + photo!.height).toBeLessThanOrEqual(256)
+  } finally { await cleanup(request) }
+})
+
 test('the open viewer reflows at 320px with a long unbroken title, keeps focus inside and visible', async ({ page, request }) => {
   try {
     const longTitle = `Viewer${'X'.repeat(200)}${randomBytes(6).toString('hex')}`

@@ -155,7 +155,9 @@
     color: var(--white);
     display: flex;
     flex-direction: column;
-    overflow: hidden;
+    /* Only on very short screens, where even the smallest photo space does not fit. */
+    overflow-x: hidden;
+    overflow-y: auto;
     overscroll-behavior: contain;
     /* Horizontal moves are swipes; the browser keeps vertical panning and pinch zoom. */
     touch-action: pan-y pinch-zoom;
@@ -175,10 +177,17 @@
     margin: 0;
     font-weight: 700;
     overflow-wrap: anywhere;
+    /* A long title takes two lines at most, so the photo and controls keep their space.
+       The full title is the dialog's name, in each photo's alt text and on the album page. */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
   }
   .stage {
     flex: 1;
-    min-height: 0;
+    min-height: 96px;
     min-width: 0;
     display: flex;
     align-items: center;

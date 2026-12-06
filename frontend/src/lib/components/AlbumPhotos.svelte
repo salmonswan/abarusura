@@ -15,8 +15,8 @@
 
   function closeViewer(index: number) {
     viewing = null
-    // Back on the thumbnail of the photo last shown in the viewer.
-    thumbs[index]?.focus()
+    // Back on the thumbnail of the photo last shown in the viewer, without scrolling the album.
+    thumbs[index]?.focus({ preventScroll: true })
   }
 
   const heading = $derived(
