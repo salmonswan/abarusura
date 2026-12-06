@@ -28,3 +28,19 @@ export function youtubeId(value: unknown): string | null {
   }
   return id !== null && ID.test(id) ? id : null
 }
+
+/** The privacy-enhanced embed URL for a video id, or null if the id is not a plain 11-character YouTube id. */
+export function embedUrl(id: unknown): string | null {
+  return typeof id === 'string' && ID.test(id) ? `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0` : null
+}
+
+/** The canonical watch link for a video id, or null if the id is not a plain 11-character YouTube id. */
+export function watchUrl(id: unknown): string | null {
+  return typeof id === 'string' && ID.test(id) ? `https://www.youtube.com/watch?v=${id}` : null
+}
+
+/** The accessible name of a highlight's play button. Titles are returned as plain text. */
+export function highlightLabel(title: string | null | undefined, index: number, total: number): string {
+  const text = typeof title === 'string' ? title.trim() : ''
+  return text === '' ? `Play highlight ${index} of ${total}` : `Play highlight: ${text}`
+}

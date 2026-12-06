@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { loadAlbum, type Album } from '../albums-api'
   import { albumDate, kindLabel, photoAlt, thumbUrl } from '../gallery'
+  import Highlights from './Highlights.svelte'
   import PageHeader from './PageHeader.svelte'
   import PhotoViewer from './PhotoViewer.svelte'
 
@@ -63,6 +64,9 @@
     <p class="meta">{kindLabel(album.kind)} · <time datetime={album.date}>{albumDate(album.date)}</time></p>
     {#if album.description}
       <p class="description">{album.description}</p>
+    {/if}
+    {#if album.highlights.length > 0}
+      <Highlights highlights={album.highlights} />
     {/if}
     {#if album.photos.length === 0}
       <p>No photos in this album yet.</p>

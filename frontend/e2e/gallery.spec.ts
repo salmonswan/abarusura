@@ -693,3 +693,269 @@ test.describe('with scripts off, the album page', () => {
     await expect(page.getByRole('button', { name: /^Photo / })).toHaveCount(0)
   })
 })
+
+// Highlights: YouTube links staff add to an album, played in place behind a click-to-load facade.
+
+const firstVideo = 'Hl1ght0nE_a'
+const secondVideo = 'hL2-ghtTwo_'
+const twoHighlights = [
+  { title: 'Final v Kasese', url: `https://www.youtube.com/watch?v=${firstVideo}&t=12s` },
+  { title: null, url: `https://youtu.be/${secondVideo}` },
+]
+
+const THIRD_PARTY = [/(^|\.)youtube\.com$/, /(^|\.)youtube-nocookie\.com$/, /^youtu\.be$/, /(^|\.)ytimg\.com$/, /(^|\.)googlevideo\.com$/,
+  /(^|\.)google\.com$/, /(^|\.)gstatic\.com$/, /(^|\.)doubleclick\.net$/]
+const isThirdParty = (url: URL) => THIRD_PARTY.some((host) => host.test(url.hostname))
+const STUB_PLAYER = '<!doctype html><html lang="en"><head><title>Stub player</title></head><body><main><h1>Stub player</h1></main></body></html>'
+
+/**
+ * Logs every request the page makes to YouTube or Google hosts. The nocookie embed is answered by a local stub page and
+ * anything else on those hosts is aborted, so the tests never reach YouTube.
+ */
+async function youtubeRequests(page: Page): Promise<string[]> {
+  const log: string[] = []
+  page.on('request', (request) => {
+    if (isThirdParty(new URL(request.url()))) log.push(request.url())
+  })
+  await page.route(isThirdParty, (route) => {
+    const url = new URL(route.request().url())
+    if (url.hostname === 'www.youtube-nocookie.com' && url.pathname.startsWith('/embed/')) {
+      return route.fulfill({ contentType: 'text/html', body: STUB_PLAYER })
+    }
+    return route.abort()
+  })
+  return log
+}
+
+test('an album plays a YouTube highlight in place, loading nothing from YouTube until a visitor chooses to play', async ({ page, request }) => {
+  try {
+    const { id } = await newAlbumWithPhotos(request, 2, { description: 'Cup final', highlights: twoHighlights })
+    const albumName = await albumTitle(request, id)
+    const thirdParty = await youtubeRequests(page)
+    await page.goto(`/gallery/album?id=${id}`)
+    const region = page.getByRole('region', { name: 'Photos' })
+    const heading = region.getByRole('heading', { level: 2, name: 'Highlights', exact: true })
+    await expect(heading).toBeVisible()
+    // Navy on the white album panel, not the global white heading colour.
+    await expect(heading).toHaveCSS('color', 'rgb(12, 20, 50)')
+    await expect(region).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+
+    // The heading comes after the description and before the photo grid.
+    const order = await page.evaluate(() => {
+      const nodes = [document.querySelector('.description'), [...document.querySelectorAll('h2')].find((h) => h.textContent === 'Highlights'), document.querySelector('.photos')]
+      return nodes.slice(1).map((node, index) => Boolean(nodes[index]!.compareDocumentPosition(node!) & Node.DOCUMENT_POSITION_FOLLOWING))
+    })
+    expect(order).toEqual([true, true])
+
+    const first = region.getByRole('button', { name: 'Play highlight: Final v Kasese', exact: true })
+    const second = region.getByRole('button', { name: 'Play highlight 2 of 2', exact: true })
+    await expect(first).toBeVisible()
+    await expect(second).toBeVisible()
+    await expect(first).toHaveAttribute('type', 'button')
+    await expect(first.locator('..')).toHaveCSS('aspect-ratio', '16 / 9')
+    const watch = region.getByRole('link', { name: 'Watch on YouTube', exact: true })
+    expect(await watch.evaluateAll((links) => links.map((link) => link.getAttribute('href')))).toEqual([
+      `https://www.youtube.com/watch?v=${firstVideo}`, `https://www.youtube.com/watch?v=${secondVideo}`,
+    ])
+
+    // The photos are unchanged by the highlights.
+    await expect(region.locator('img')).toHaveCount(2)
+    await expect(region.getByRole('button', { name: /^Photo / })).toHaveCount(2)
+    await expect(region.getByRole('button', { name: `Photo 1 of 2, ${albumName}`, exact: true })).toBeVisible()
+
+    await page.waitForLoadState('networkidle')
+    expect(thirdParty, 'Nothing from YouTube or Google before play').toEqual([])
+    await expect(page.locator('iframe')).toHaveCount(0)
+
+    const url = page.url()
+    await first.focus()
+    await page.keyboard.press('Enter')
+    const frame = region.locator('iframe')
+    await expect(frame).toHaveCount(1)
+    await expect(frame).toHaveAttribute('src', `https://www.youtube-nocookie.com/embed/${firstVideo}?autoplay=1&rel=0`)
+    await expect(frame).toBeFocused()
+    await expect(first).toHaveCount(0)
+    await expect(second, 'The other highlight stays a button').toBeVisible()
+    expect(page.url()).toBe(url)
+    await expect(page.frameLocator('iframe').getByRole('heading', { name: 'Stub player' })).toBeVisible()
+    expect(thirdParty, 'One embed request, for the chosen highlight only').toEqual([`https://www.youtube-nocookie.com/embed/${firstVideo}?autoplay=1&rel=0`])
+
+    await expect(frame).toHaveAttribute('title', 'YouTube player: Final v Kasese')
+    await expect(frame).toHaveAttribute('referrerpolicy', 'strict-origin-when-cross-origin')
+    await expect(frame).toHaveAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen')
+    await expect(frame).toHaveAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox')
+    expect(await frame.getAttribute('sandbox')).not.toContain('allow-top-navigation')
+
+    // Space plays the second highlight too.
+    await second.focus()
+    await page.keyboard.press('Space')
+    await expect(region.locator('iframe')).toHaveCount(2)
+    await expect(region.locator('iframe').nth(1)).toHaveAttribute('src', `https://www.youtube-nocookie.com/embed/${secondVideo}?autoplay=1&rel=0`)
+    await expect(region.locator('iframe').nth(1)).toHaveAttribute('title', 'YouTube player: highlight 2 of 2')
+    await expect(region.locator('iframe').nth(1)).toBeFocused()
+    expect(page.url()).toBe(url)
+
+    // The photo viewer still opens as before.
+    await expect(region.locator('img')).toHaveCount(2)
+    await region.getByRole('button', { name: `Photo 1 of 2, ${albumName}`, exact: true }).click()
+    await expect(page.getByRole('dialog', { name: albumName }).getByRole('img')).toHaveAttribute('alt', `Photo 1 of 2, ${albumName}`)
+  } finally { await cleanup(request) }
+})
+
+test('a click plays a highlight in place', async ({ page, request }) => {
+  try {
+    const { id } = await newAlbumWithPhotos(request, 1, { highlights: twoHighlights })
+    const thirdParty = await youtubeRequests(page)
+    await page.goto(`/gallery/album?id=${id}`)
+    const url = page.url()
+    await page.getByRole('button', { name: 'Play highlight 2 of 2', exact: true }).click()
+    const frame = page.locator('iframe')
+    await expect(frame).toHaveCount(1)
+    await expect(frame).toHaveAttribute('src', `https://www.youtube-nocookie.com/embed/${secondVideo}?autoplay=1&rel=0`)
+    await expect(frame).toBeFocused()
+    await expect(page.getByRole('button', { name: 'Play highlight: Final v Kasese', exact: true })).toBeVisible()
+    expect(page.url()).toBe(url)
+    expect(thirdParty).toEqual([`https://www.youtube-nocookie.com/embed/${secondVideo}?autoplay=1&rel=0`])
+  } finally { await cleanup(request) }
+})
+
+for (const highlights of [[], null]) {
+  test(`an album with highlights ${JSON.stringify(highlights)} shows no video player`, async ({ page, request }) => {
+    try {
+      const { id } = await newAlbumWithPhotos(request, 1, { highlights })
+      await page.goto(`/gallery/album?id=${id}`)
+      const region = page.getByRole('region', { name: 'Photos' })
+      await expect(region.locator('img')).toHaveCount(1)
+      await expect(page.getByRole('heading', { name: 'Highlights' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: /^Play highlight/ })).toHaveCount(0)
+      await expect(page.getByRole('link', { name: 'Watch on YouTube' })).toHaveCount(0)
+      await expect(page.locator('iframe')).toHaveCount(0)
+      await expect(page.locator('.highlights')).toHaveCount(0)
+    } finally { await cleanup(request) }
+  })
+}
+
+test('a highlight title with markup shows as plain text', async ({ page }) => {
+  const markup = '<script>window.hacked=1</script><img src=x onerror="window.hacked=2">"quoted"'
+  await page.route(`${base}/items/albums?**`, (route) => route.fulfill({ json: { data: [
+    { id: 7, title: 'Stub album', kind: 'match', date: '2099-12-06', description: null, photos: [], highlights: [
+      { title: markup, url: `https://www.youtube.com/watch?v=${firstVideo}` },
+      { title: 'Bad link', url: 'javascript:alert(1)' },
+    ] },
+  ] } }))
+  const thirdParty = await youtubeRequests(page)
+  await page.goto('/gallery/album?id=7')
+  const region = page.getByRole('region', { name: 'Photos' })
+  const button = region.getByRole('button', { name: `Play highlight: ${markup}`, exact: true })
+  await expect(button).toBeVisible()
+  await expect(button).toContainText(markup)
+  await expect(region.getByRole('button', { name: /^Play highlight/ }), 'The invalid link is dropped').toHaveCount(1)
+  await expect(region.locator('img')).toHaveCount(0)
+  await expect(region.locator('script')).toHaveCount(0)
+  await button.click()
+  await expect(region.locator('iframe')).toHaveAttribute('title', `YouTube player: ${markup}`)
+  expect(await page.evaluate(() => (window as unknown as { hacked?: number }).hacked)).toBeUndefined()
+  expect(thirdParty).toEqual([`https://www.youtube-nocookie.com/embed/${firstVideo}?autoplay=1&rel=0`])
+})
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`an album with highlights meets WCAG AA before and after play with reduced motion ${reducedMotion}`, async ({ page, request }) => {
+    try {
+      const { id } = await newAlbumWithPhotos(request, 2, { description: 'Finals day', highlights: twoHighlights })
+      await youtubeRequests(page)
+      await page.emulateMedia({ reducedMotion })
+      const analyse = async () => (await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze()).violations
+      await page.goto(`/gallery/album?id=${id}`)
+      const play = page.getByRole('button', { name: 'Play highlight: Final v Kasese', exact: true })
+      await expect(play).toBeVisible()
+      await expect.poll(() => loadedImages(page)).toBeGreaterThan(0)
+      expect(await analyse()).toEqual([])
+      const motion = await play.evaluate((button) => {
+        const style = getComputedStyle(button)
+        return { animation: style.animationName, transition: style.transitionDuration, running: document.getAnimations().length }
+      })
+      expect(motion, 'Nothing animates').toEqual({ animation: 'none', transition: '0s', running: 0 })
+
+      await play.click()
+      await expect(page.frameLocator('iframe').getByRole('heading', { name: 'Stub player' })).toBeVisible()
+      expect(await analyse()).toEqual([])
+    } finally { await cleanup(request) }
+  })
+}
+
+test('an album with highlights reflows at 320px before and after play', async ({ page, request }) => {
+  try {
+    const longTitle = `Highlight${'X'.repeat(200)}`
+    const { id } = await newAlbumWithPhotos(request, 1, { highlights: [{ title: longTitle, url: `https://youtu.be/${firstVideo}` }] })
+    await youtubeRequests(page)
+    await page.setViewportSize({ width: 320, height: 640 })
+    await page.goto(`/gallery/album?id=${id}`)
+    const play = page.getByRole('button', { name: `Play highlight: ${longTitle}`, exact: true })
+    await expect(play).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    const box = await play.locator('..').boundingBox()
+    const region = await page.getByRole('region', { name: 'Photos' }).boundingBox()
+    expect(box!.x).toBeGreaterThanOrEqual(region!.x)
+    expect(box!.x + box!.width).toBeLessThanOrEqual(region!.x + region!.width)
+    const button = await play.boundingBox()
+    expect(Math.abs(box!.height - (box!.width * 9) / 16), 'The box is 16:9').toBeLessThanOrEqual(1)
+    expect(Math.abs(button!.height - box!.height), 'The play button fills the 16:9 box').toBeLessThanOrEqual(1)
+    expect(Math.abs(button!.width - box!.width)).toBeLessThanOrEqual(1)
+    // Page position, as focusing the player may scroll the viewport.
+    const watchTop = () => page.getByRole('link', { name: 'Watch on YouTube', exact: true })
+      .evaluate((link) => link.getBoundingClientRect().top + window.scrollY)
+    const watchBefore = await watchTop()
+
+    await play.click()
+    const frame = await page.locator('iframe').boundingBox()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    expect(Math.abs(frame!.height - (frame!.width * 9) / 16)).toBeLessThanOrEqual(1)
+    expect(Math.abs(frame!.height - button!.height), 'The player is the same size as the button it replaced').toBeLessThanOrEqual(1)
+    const watchAfter = await watchTop()
+    expect(Math.abs(watchAfter - watchBefore), 'Content below does not move on play').toBeLessThanOrEqual(1)
+  } finally { await cleanup(request) }
+})
+
+test('at 1280px the highlight play button has a visible focus ring below the sticky header', async ({ page, request }) => {
+  try {
+    const { id } = await newAlbumWithPhotos(request, 12, { description: 'A long album', highlights: twoHighlights })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto(`/gallery/album?id=${id}`)
+    const play = page.getByRole('button', { name: 'Play highlight 2 of 2', exact: true })
+    await expect(play).toBeVisible()
+    // Scroll past the button, then reach it backwards with the keyboard, as the sticky header could cover it.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    await page.getByRole('region', { name: 'Photos' }).getByRole('button', { name: /^Photo 1 of 12/ }).focus()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Shift+Tab')
+    await expect(play).toBeFocused()
+    const focus = await play.evaluate((button) => {
+      const style = getComputedStyle(button)
+      return {
+        top: button.getBoundingClientRect().top,
+        headerBottom: document.querySelector('header')!.getBoundingClientRect().bottom,
+        outline: style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2,
+        colour: style.outlineColor,
+        ring: parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset),
+      }
+    })
+    expect(focus.outline).toBe(true)
+    expect(focus.colour, 'A navy focus ring on white').toBe('rgb(12, 20, 50)')
+    expect(focus.top - focus.ring, 'The whole focus ring is below the header').toBeGreaterThanOrEqual(focus.headerBottom)
+  } finally { await cleanup(request) }
+})
+
+test.describe('with scripts off, an album page', () => {
+  test.use({ javaScriptEnabled: false })
+
+  test('has no highlight player', async ({ page }) => {
+    const thirdParty = await youtubeRequests(page)
+    await page.goto('/gallery/album?id=1')
+    await expect(page.getByRole('region', { name: 'Photos' }).locator('noscript p')).toHaveText('Turn on JavaScript to see the photos.')
+    await expect(page.locator('iframe')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Play highlight/ })).toHaveCount(0)
+    expect(thirdParty).toEqual([])
+  })
+})
