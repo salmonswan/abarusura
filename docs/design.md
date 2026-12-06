@@ -41,8 +41,9 @@ A 12px band of diagonal red and navy stripes, `repeating-linear-gradient(135deg,
   2. The matchday strip in three panels: the next fixture in red with a live countdown, then the last women's result and the last men's result on white. The next fixture panel gives the team in its tag, the match, the kick-off day and time as text, the countdown and the venue if set. Any team can be the next fixture. A panel with a result links to `/fixtures`. It shows the score with Abarusura first, then "v OPPONENT, won", "lost" or "drawn". An empty result panel says "No result yet" and has no link or score. The academy has no last result panel.
   3. The stripe.
   4. The values band: Discipline, Integrity, Determination, Dedication, Diligence. Unlit values are `#6f7799`, lit values white, at 24px or larger.
-  5. Three story links: The name, The academy, Kabalega 7s.
-  6. The footer: "© YEAR Abarusura Rugby Football Club · A member of Uganda Rugby Union · Hoima". YEAR is the year the site is built, in Kampala time.
+  5. The latest album: an h2 "Latest album" and one white card with navy text linking to `/gallery/album?id=ID`. It shows the cover thumbnail (first photo in staff order, lazy, none if the album has no photos), the title, Match or Event and the Kampala date. The latest is the published album with the newest date, the lower id on a shared date. With no published album, a failed request or scripts off, the section is not shown.
+  6. Three story links: The name, The academy, Kabalega 7s.
+  7. The footer: "© YEAR Abarusura Rugby Football Club · A member of Uganda Rugby Union · Hoima". YEAR is the year the site is built, in Kampala time.
 - **Fixtures:** a page header with the season kicker, the stripe, the tabs All, Men, Women and Academy, then fixtures grouped by month. Each row has the date and time, the match or score, the team and home or away, and a pill (Upcoming, Won, Lost, Drawn, Played).
   - The pill comes from the data: both scores set gives Won, Lost or Drawn. Without both scores, kick-off passed gives Played and kick-off still ahead gives Upcoming. One score alone counts as unscored.
   - The match line puts the home side first: "Abarusura v Fort Portal" at home, "Kasese 19 - 17 Abarusura" away. An event with a title shows the title.
