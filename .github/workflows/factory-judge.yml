@@ -33,15 +33,23 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
+          # The PR that brings the factory to a repo: no judge on the base branch yet, so nothing
+          # can judge it. Pass with a note; the owner reviews it at gate 4 and checks start next PR.
+          if ! git cat-file -e "origin/${BASE_REF}:.factory/judge.json" 2>/dev/null; then
+            echo "::notice::No factory judge on ${BASE_REF} yet: this pull request brings it. The factory's checks start with the next pull request."
+            echo "NOJUDGE=1" >> "$GITHUB_ENV"; exit 0
+          fi
           trusted="$RUNNER_TEMP/trusted"; mkdir -p "$trusted"
           git archive "origin/${BASE_REF}" .factory | tar -x -C "$trusted"
           echo "TRUSTED=$trusted/.factory" >> "$GITHUB_ENV"
           echo "NODE_VERSION_FILE=$(jq -r '.node_version_file // ""' "$trusted/.factory/judge.json")" >> "$GITHUB_ENV"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: env.NOJUDGE != '1'
         with:
           node-version-file: ${{ env.NODE_VERSION_FILE }}
           node-version: ${{ env.NODE_VERSION_FILE == '' && '24' || '' }}
       - name: Run the project's commands
+        if: env.NOJUDGE != '1'
         env:
           BASE_REF: ${{ github.base_ref }}
         # --base only for a judge that knows it: a PR updating an older judge must still be judged.
@@ -49,7 +57,7 @@ jobs:
           base=(); grep -qF 'base: { type: "string" }' "$TRUSTED/judge/run.mjs" && base=(--base "origin/${BASE_REF}")
           node "$TRUSTED/judge/run.mjs" --config "$TRUSTED/judge.json" --repo . --out results "${base[@]}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.NOJUDGE != '1' }}
         with:
           name: run-results
           retention-days: 14
@@ -70,15 +78,24 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
+          # The PR that brings the factory to a repo: no judge on the base branch yet, so nothing
+          # can judge it. Pass with a note; the owner reviews it at gate 4 and checks start next PR.
+          if ! git cat-file -e "origin/${BASE_REF}:.factory/judge.json" 2>/dev/null; then
+            echo "::notice::No factory judge on ${BASE_REF} yet: this pull request brings it. The factory's checks start with the next pull request."
+            echo "NOJUDGE=1" >> "$GITHUB_ENV"; exit 0
+          fi
           trusted="$RUNNER_TEMP/trusted"; mkdir -p "$trusted"
           git archive "origin/${BASE_REF}" .factory | tar -x -C "$trusted"
           echo "TRUSTED=$trusted/.factory" >> "$GITHUB_ENV"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: env.NOJUDGE != '1'
         with:
           node-version: "24"
       - name: Install pinned scanners (sha256 checked)
+        if: env.NOJUDGE != '1'
         run: bash "$TRUSTED/judge/install-tools.sh" "$TRUSTED/judge/tools.lock" "$RUNNER_TEMP/tools"
       - name: Scan
+        if: env.NOJUDGE != '1'
         env:
           TOOLS: ${{ runner.temp }}/tools
           FACTORY_SCRUB: "1"
@@ -90,7 +107,7 @@ jobs:
           git worktree add --quiet --detach "$RUNNER_TEMP/base" "origin/${BASE_REF}"
           FACTORY_SCRUB=1 bash "$TRUSTED/judge/scan.sh" "$RUNNER_TEMP/base" results/scan/base "$TRUSTED"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.NOJUDGE != '1' }}
         with:
           name: scan-results
           retention-days: 14

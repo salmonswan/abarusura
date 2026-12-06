@@ -32,7 +32,10 @@ concurrency:
 
 jobs:
   decide:
-    name: factory-decision
+    # Not "factory-decision": the rulesets require that name, and only the commit status this job
+    # posts may carry it. A job of the same name succeeds as soon as it has posted "pending", and
+    # GitHub could count that check run instead of the decision (found 2026-12-06).
+    name: decide
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -77,9 +80,13 @@ jobs:
 
       - name: The PR's files (read only, never run) and the judge from the base branch
         if: env.SKIP == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          git fetch --quiet origin "pull/$PR/head:pr-head" "$BASE_REF"
+          # Private repos need the token to fetch (checkout keeps no credentials).
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c "http.extraheader=$auth" fetch --quiet origin "pull/$PR/head:pr-head" "$BASE_REF"
           [ "$(git rev-parse pr-head)" = "$SHA" ] || { echo "The PR moved on; a newer results run will decide."; echo "SKIP=1" >> "$GITHUB_ENV"; exit 0; }
           git checkout --quiet --detach pr-head
           trusted="$RUNNER_TEMP/trusted"; mkdir -p "$trusted"
