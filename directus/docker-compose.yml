@@ -35,11 +35,17 @@ services:
       MIGRATIONS_PATH: /directus/migrations
       CORS_ENABLED: "true"
       CORS_ORIGIN: "http://localhost:4173,http://localhost:5173"
+      # Album photos only. Matches client_max_body_size 10m in the server's nginx.
+      FILES_MAX_UPLOAD_SIZE: 10mb
+      FILES_MIME_TYPE_ALLOW_LIST: image/jpeg,image/png,image/webp
     volumes:
       - ./schema:/directus/schema:ro
       - ./migrations:/directus/migrations:ro
       - ./extensions/fixture-rules:/directus/extensions/fixture-rules:ro
+      - ./extensions/album-rules:/directus/extensions/album-rules:ro
+      - uploads:/directus/uploads
     command: ["sh", "-c", "node cli.js bootstrap && node cli.js schema apply --yes /directus/schema/snapshot.yaml && exec node docker-entrypoint.cjs"]
 
 volumes:
   db-data:
+  uploads:

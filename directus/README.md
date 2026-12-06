@@ -1,6 +1,6 @@
 # Directus
 
-Directus 12.7.0 and Postgres run from the files in this directory. Fixture rows are not seeded. Run Compose commands from this directory unless shown otherwise.
+Directus 12.7.0 and Postgres run from the files in this directory. Fixture and album rows are not seeded. Run Compose commands from this directory unless shown otherwise.
 
 ## Laptop and CI
 
@@ -15,7 +15,7 @@ docker compose up -d
 
 The target is a shared Ubuntu host with host nginx and certbot. Directus lives at `https://abarusura-cms.fikia.app`; the static preview lives at `https://abarusura-preview.fikia.app`. Do not replace another site's nginx configuration or restart nginx.
 
-From the local repo root, copy the two Compose files and the complete `schema/`, `migrations/` and `extensions/fixture-rules/` directories. For example, with `SERVER` set to the host's SSH alias:
+From the local repo root, copy the two Compose files and the complete `schema/`, `migrations/`, `extensions/fixture-rules/` and `extensions/album-rules/` directories. For example, with `SERVER` set to the host's SSH alias:
 
 ```sh
 ssh "$SERVER" 'mkdir -p /home/phi/abarusura/directus'
@@ -108,6 +108,15 @@ chmod 600 "$BACKUP"
 ls -l "$BACKUP"
 ```
 
+Album photos live in the `uploads` volume, not in the database, so back them up too. The archive holds every uploaded photo, drafts included, and may show children: treat it like the dump.
+
+```sh
+UPLOADS=/home/phi/abarusura-backups/uploads-$(date +%Y%m%d-%H%M%S).tar
+docker compose -f docker-compose.yml -f docker-compose.server.yml exec -T directus tar -C /directus/uploads -cf - . > "$UPLOADS"
+chmod 600 "$UPLOADS"
+ls -l "$UPLOADS"
+```
+
 Check that the file is not empty before you go on. Note the commit or copy of the Compose files that is running now; a rollback needs them. To test the restore steps, load a dump into a throwaway database first, not into production.
 
 ### 2. Pull or rsync
@@ -139,7 +148,7 @@ Expect `pong` from `curl` and no output from the last command. It filters the co
 
 ### What runs at start
 
-The start command runs bootstrap and custom migrations in `migrations/`, applies `schema/snapshot.yaml`, then starts Directus, which loads the `fixture-rules` hook. A plain `up -d` keeps a running container when only those bind-mounted files change. `--force-recreate directus` makes the start command run against the existing database. There is no upgrade step in the admin app.
+The start command runs bootstrap and custom migrations in `migrations/`, applies `schema/snapshot.yaml`, then starts Directus, which loads the `fixture-rules` and `album-rules` hooks. A plain `up -d` keeps a running container when only those bind-mounted files change. `--force-recreate directus` makes the start command run against the existing database. There is no upgrade step in the admin app.
 
 Starting a new image also runs the Directus core migrations during bootstrap, before the custom `migrations/`. Directus 12.7.0, for example, runs "Add Openrouter Settings". These migrations change the database. That is why the backup comes first, and why a rollback needs both the restored database and the old image.
 
@@ -161,7 +170,13 @@ docker compose -f docker-compose.yml -f docker-compose.server.yml up -d --force-
 curl -fsS http://127.0.0.1:8065/server/ping
 ```
 
-Expect `pong`. If the restore fails on objects the newer image created, drop and recreate the database with `directus` stopped, then load the dump again:
+Expect `pong`. To restore album photos as well, set `UPLOADS` to the archive from step 1 and unpack it into the volume while `directus` runs:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.server.yml exec -T directus tar -C /directus/uploads -xf - < "$UPLOADS"
+```
+
+If the restore fails on objects the newer image created, drop and recreate the database with `directus` stopped, then load the dump again:
 
 ```sh
 docker compose -f docker-compose.yml -f docker-compose.server.yml exec -T db dropdb -U directus --maintenance-db=postgres directus
@@ -181,7 +196,20 @@ A new Directus image needs a snapshot exported from that image in the same PR. P
 
 ## Add a staff user
 
-Sign in to the CMS admin as an administrator. In User directory, create a user and select the **Club staff** role, not just a policy. Send the password by a separate channel. Staff can then enter and publish fixtures and add scores without sharing the administrator account.
+Sign in to the CMS admin as an administrator. In User directory, create a user and select the **Club staff** role, not just a policy. Send the password by a separate channel. Staff can then enter and publish fixtures, add scores and publish albums without sharing the administrator account.
+
+## Publish an album
+
+1. In the CMS admin, open **Albums** and create an album. Fill in the title, choose `match` or `event`, and set the date. A new album is a draft.
+2. Under **Photos**, upload or choose the photos and drag them into order. Albums of 50 photos are tested.
+3. Under **Highlights**, add one row per video with a title and a YouTube link: `https://www.youtube.com/watch?v=…`, `https://m.youtube.com/watch?v=…`, `https://youtu.be/…` or `https://www.youtube.com/shorts/…`. Upload the video to the club's YouTube channel first; videos are never uploaded to the CMS. Any other link is refused.
+4. Set the status to `published` and save. The album, its photos and its links are public from then on. Set it back to `draft` to take it down.
+
+Check that the club has consent for every photo before you publish it. Photos may show children.
+
+Uploads accept JPEG, PNG and WebP images of at most 10 MB (`FILES_MIME_TYPE_ALLOW_LIST` and `FILES_MAX_UPLOAD_SIZE`, matching nginx `client_max_body_size 10m`). Other files, including videos, SVG, HTML and iPhone HEIC photos, are refused; set the phone to save photos as JPEG ("Most Compatible") or export them as JPEG. Directus checks the type the browser declares, not the file contents. A file that is not really an image is never served to the public, because the photo route below only serves a resized copy that the image library could read. Uploads are stored in the `uploads` named volume, so they survive `up -d --force-recreate directus`. Do not use `down -v`: it deletes the volume.
+
+The website reads published albums at runtime with `loadAlbums()` (`frontend/src/lib/albums-api.ts`), so a newly published or withdrawn album needs no site rebuild. Photos reach visitors only through `/album-photos/:fileId` on the CMS, served by the `album-rules` hook. It serves a file only while it belongs to a published album, and answers 404 with the same body for draft-album, unlinked and unknown files. It sends a WebP copy at most 1600 px wide, without EXIF or GPS metadata, with `Cache-Control: public, max-age=3600`, so a takedown reaches visitors within an hour. Images wider or taller than 6000 px (`ASSETS_TRANSFORM_IMAGE_MAX_DIMENSION`) cannot be resized and are not served.
 
 ## Access rules
 
@@ -189,16 +217,19 @@ ASVS V8.1.1 and V8.1.2:
 
 | Account | Allowed access |
 | --- | --- |
-| Public | Read published fixtures only. No writes and no access to users or other collections. |
-| Club staff | Create, read, change and delete fixtures, including drafts and every field. The admin app's minimum reads, including their own user and project settings. No other users and no settings changes. |
+| Public | Read published fixtures and published albums with their photo links (`albums_files`) only. Album photos only through `/album-photos/:fileId`. No writes, no access to files (`/files`, `/assets`), users or other collections. |
+| Club staff | Create, read, change and delete fixtures, albums, album photo links and files, including drafts and every field. Read folders. The admin app's minimum reads, including their own user and project settings. No other users and no settings changes. |
 | Admin | Full administration, including draft fixtures. |
 | Everyone, including admin | A men's or women's fixture needs a nonblank opponent. The `fixture-rules` hook enforces this on create and update. Academy events may omit it. |
+| Everyone, including admin | An album's kind is `match` or `event`, and each highlight is an https YouTube link with a valid video id. The `album-rules` hook enforces this on create and update (400 `INVALID_PAYLOAD`). |
 
-Directus Core without a licence (checked on 12.7.0) drops permissions with filters, validation, presets or a field list other than `'*'`. Public therefore has a plain read permission on `fixtures` with fields `'*'`. The `fixture-rules` hook, not a filtered permission, restricts reads to published rows and removes draft meta counts for anyone who is neither an admin nor has admin app access (`accountability.app`). **Any future role given app access sees drafts.** Do not give app access to a role that should see only published fixtures.
+Directus Core without a licence (checked on 12.7.0) drops permissions with filters, validation, presets or a field list other than `'*'`. Public therefore has a plain read permission on `fixtures` with fields `'*'`. Public reads `albums` and `albums_files` the same way (`migrations/abar002-album-policies.mjs`). The `fixture-rules` and `album-rules` hooks, not filtered permissions, restrict reads to published rows (for `albums_files`, rows whose album is published) and removes draft meta counts for anyone who is neither an admin nor has admin app access (`accountability.app`). **Any future role given app access sees drafts.** Do not give app access to a role that should see only published fixtures.
 
-`frontend/e2e/directus-access.spec.ts` checks that the Public policy holds only the `fixtures` read row, has neither admin nor app access, and that Public is refused system collections over REST and GraphQL. It also checks that REST and GraphQL aggregates, `groupBy` and `meta` never count drafts. A new default Public permission in a future Directus image fails that test.
+`frontend/e2e/directus-access.spec.ts` checks that the Public policy holds only the `fixtures`, `albums` and `albums_files` read rows, has neither admin nor app access, and that Public is refused system collections over REST and GraphQL. It also checks that REST and GraphQL aggregates, `groupBy` and `meta` never count draft fixtures or albums, and that nested reads never return draft albums or file records. `frontend/e2e/albums.spec.ts` covers staff album work, highlight links, upload limits and the photo route. A new default Public permission in a future Directus image fails that test.
 
 The snapshot currently exposes only `id, status, kickoff, team, opponent, title, home_away, venue, score_for, score_against`. Fixtures contain no personal data. Because Public uses `'*'`, any future field is also public on published fixtures; review new fields for public exposure before adding them.
+
+On published albums Public also reads `id, status, title, kind, date, description, highlights, photos` from `albums` and `id, albums_id, directus_files_id, sort` from `albums_files`. A file id alone gives Public nothing but the resized photo on the gated route; the file record (name, size, EXIF metadata, uploader) stays staff-only. Albums have no relation to fixtures or users, because nested reads of related collections skip the hooks' publish filter. Keep it that way, or add a test that a nested read cannot reach drafts.
 
 ## The preview site
 
