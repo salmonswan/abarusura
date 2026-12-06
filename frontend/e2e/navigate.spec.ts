@@ -71,3 +71,21 @@ test('browsers without view transitions change pages without errors', async ({ p
   await expect(page.getByRole('heading', { name: 'Our story', exact: true })).toBeVisible()
   expect(errors).toEqual([])
 })
+
+test('visitors reach the gallery from the main menu and it is marked as the current page', async ({ page }) => {
+  await page.goto('/story')
+  const nav = page.getByRole('navigation', { name: 'Main' })
+  const gallery = nav.getByRole('link', { name: 'Gallery', exact: true })
+  await gallery.click()
+  await expect(page).toHaveURL(/\/gallery$/)
+  await expect(page.getByRole('heading', { name: 'Gallery', exact: true })).toBeVisible()
+  await expect(gallery).toHaveAttribute('aria-current', 'page')
+  await expect(nav.locator('[aria-current="page"]')).toHaveCount(1)
+})
+
+test('the album page links back to the gallery', async ({ page }) => {
+  await page.goto('/gallery/album')
+  await page.getByRole('link', { name: 'Back to the gallery', exact: true }).click()
+  await expect(page).toHaveURL(/\/gallery$/)
+  await expect(page.getByRole('heading', { name: 'Gallery', exact: true })).toBeVisible()
+})

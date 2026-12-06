@@ -5,6 +5,8 @@ const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 const FILE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 // The public image: at most 1600 px wide, WebP. Sharp drops EXIF and GPS metadata on output.
 const PHOTO_TRANSFORM = { width: 1600, withoutEnlargement: true, format: 'webp', quality: 80 }
+// The gallery thumbnail: at most 480 px wide, WebP, also without metadata.
+const THUMB_TRANSFORM = { width: 480, withoutEnlargement: true, format: 'webp', quality: 70 }
 // Short, so a photo taken down or an album set back to draft stops being served quickly.
 const PHOTO_CACHE = 'public, max-age=3600'
 
@@ -89,6 +91,14 @@ function isStaff(accountability) {
   return accountability?.admin === true || accountability?.app === true
 }
 
+// Visitors pick one of two fixed sizes, never a free width, format or transform.
+// No size gives the web copy, size=thumb the thumbnail; anything else (including a repeated size) is refused.
+function photoTransform(size) {
+  if (size === undefined) return PHOTO_TRANSFORM
+  if (size === 'thumb') return THUMB_TRANSFORM
+  return null
+}
+
 function notFound(res) {
   // Draft-album files, unlinked files and unknown ids all get this same answer.
   res.status(404).set('Cache-Control', 'no-store')
@@ -117,6 +127,8 @@ export default ({ filter, init }, { services, database, getSchema }) => {
       try {
         const id = req.params.fileId
         if (!FILE_ID.test(id)) return notFound(res)
+        const transform = photoTransform(req.query.size)
+        if (transform === null) return notFound(res)
         const linked = await database('albums_files')
           .join('albums', 'albums.id', 'albums_files.albums_id')
           .join('directus_files', 'directus_files.id', 'albums_files.directus_files_id')
@@ -126,7 +138,7 @@ export default ({ filter, init }, { services, database, getSchema }) => {
           .first('albums_files.id')
         if (!linked) return notFound(res)
         const assets = new services.AssetsService({ knex: database, schema: await getSchema() })
-        const { stream, file, stat } = await assets.getAsset(id, { transformationParams: PHOTO_TRANSFORM }, undefined, true)
+        const { stream, file, stat } = await assets.getAsset(id, { transformationParams: transform }, undefined, true)
         res.status(200)
         res.set({
           'Content-Type': file.type,

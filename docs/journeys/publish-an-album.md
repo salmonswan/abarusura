@@ -4,7 +4,7 @@ Steps:
 1. Sign in to the Directus admin and create an album with a title, match or event, and the date. It is saved as a draft.
 2. Upload the photos, drag them into order and add YouTube links for the highlights.
 3. Set the album to published.
-Expect: The website's album loader returns the published album with its photos in the staff's order and its YouTube links, without a site rebuild. Each photo is served as a web-sized copy without location metadata. Setting the album back to draft removes it and its photos from the public again.
+Expect: The website's album loader returns the published album with its photos in the staff's order and its YouTube links, without a site rebuild. Each photo is served as a web-sized copy at most 1600px wide, and as a gallery thumbnail at most 480px wide, both without location metadata. Setting the album back to draft removes it and its photos from the public again.
 Failure paths:
 - Not signed in: albums, photo links and files cannot be created, changed or deleted.
 - A visitor or an account without admin app access: draft albums, their photo links and their photos stay hidden, including GraphQL, aggregate counts, metadata and nested reads. File records and original files are refused; only the resized photo of a published album is served.

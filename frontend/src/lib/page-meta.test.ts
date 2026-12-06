@@ -209,6 +209,8 @@ describe('pageMeta', () => {
       '/': 'Abarusura RFC',
       '/story': 'Our story · Abarusura RFC',
       '/fixtures': 'Fixtures and results · Abarusura RFC',
+      '/gallery': 'Gallery · Abarusura RFC',
+      '/gallery/album': 'Album · Abarusura RFC',
       '/academy': 'Academy · Abarusura RFC',
       '/kabalega-7s': 'Kabalega 7s · Abarusura RFC',
       '/partners': 'Partners · Abarusura RFC',

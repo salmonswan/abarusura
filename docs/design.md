@@ -35,7 +35,7 @@ Oswald 500 and 700 are served from the site, from `frontend/static/fonts/`, with
 A 12px band of diagonal red and navy stripes, `repeating-linear-gradient(135deg, red 0 10px, navy 10px 20px)`. It sits under the header and stays still during page transitions.
 
 ## Layout
-- **Header** on every page: the logo on a white disc (64px, 72px from 960px up), the club name, then Our story, Fixtures, Academy, Kabalega 7s, Partners, and a red "Join the club" button. The current page has a red underline.
+- **Header** on every page: the logo on a white disc (64px, 72px from 960px up), the club name, then Our story, Fixtures, Gallery, Academy, Kabalega 7s, Partners, and a red "Join the club" button. The current page has a red underline.
 - **Home:**
   1. The opening photo, full width, with a dark gradient from the left. Over it: the kicker "HOIMA · BUNYORO-KITARA · SINCE 2025", the heading "Kabalega's warriors play rugby", one line about the club, and two buttons: "Train with us" and "Our story".
   2. The matchday strip in three panels: the next fixture in red with a live countdown, then the last women's result and the last men's result on white. The next fixture panel gives the team in its tag, the match, the kick-off day and time as text, the countdown and the venue if set. Any team can be the next fixture. A panel with a result links to `/fixtures`. It shows the score with Abarusura first, then "v OPPONENT, won", "lost" or "drawn". An empty result panel says "No result yet" and has no link or score. The academy has no last result panel.

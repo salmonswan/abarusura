@@ -5,6 +5,8 @@ const pages = [
   { path: '/', title: 'Abarusura RFC' },
   { path: '/story', title: 'Our story · Abarusura RFC', kicker: 'SINCE 2025' },
   { path: '/fixtures', title: 'Fixtures and results · Abarusura RFC', kicker: 'SEASON 2026/27' },
+  { path: '/gallery', title: 'Gallery · Abarusura RFC', kicker: 'MATCH DAYS AND EVENTS' },
+  { path: '/gallery/album', title: 'Album · Abarusura RFC' },
   { path: '/academy', title: 'Academy · Abarusura RFC', kicker: '5 PRIMARY · 3 SECONDARY SCHOOLS' },
   { path: '/kabalega-7s', title: 'Kabalega 7s · Abarusura RFC', kicker: 'OUR TOURNAMENT' },
   { path: '/partners', title: 'Partners · Abarusura RFC', kicker: 'HOIMA' },
@@ -21,10 +23,10 @@ for (const { path, title, kicker } of pages) {
     await expect(home).toHaveAttribute('href', '/')
     const nav = header.getByRole('navigation', { name: 'Main' })
     await expect(nav.getByRole('link')).toHaveText([
-      'Our story', 'Fixtures', 'Academy', 'Kabalega 7s', 'Partners',
+      'Our story', 'Fixtures', 'Gallery', 'Academy', 'Kabalega 7s', 'Partners',
     ])
     const hrefs = await nav.getByRole('link').evaluateAll((links) => links.map((link) => link.getAttribute('href')))
-    expect(hrefs).toEqual(['/story', '/fixtures', '/academy', '/kabalega-7s', '/partners'])
+    expect(hrefs).toEqual(['/story', '/fixtures', '/gallery', '/academy', '/kabalega-7s', '/partners'])
     await expect(header.getByRole('link', { name: 'Join the club', exact: true })).toHaveAttribute('href', '/story')
     await expect(page.getByRole('contentinfo')).toHaveText(`© ${buildYear} Abarusura Rugby Football Club · A member of Uganda Rugby Union · Hoima, Uganda`)
     if (kicker) {
@@ -71,14 +73,14 @@ for (const offset of [-3, 3]) {
   })
 }
 
-test('all six page titles are different', async ({ page }) => {
+test('all eight page titles are different', async ({ page }) => {
   const titles = []
   for (const { path } of pages) {
     await page.goto(path)
     titles.push(await page.title())
   }
   expect(titles[0]).toBe('Abarusura RFC')
-  expect(new Set(titles).size).toBe(6)
+  expect(new Set(titles).size).toBe(8)
 })
 
 test('Oswald is served locally without Google Fonts requests', async ({ page }) => {
@@ -102,6 +104,7 @@ test('Oswald is served locally without Google Fonts requests', async ({ page }) 
 for (const { width, logo } of [
   { width: 320, logo: 64 },
   { width: 768, logo: 64 },
+  { width: 960, logo: 72 },
   { width: 1280, logo: 72 },
 ]) {
   test(`header logo is ${logo}px on its white disc at ${width}px`, async ({ page }, testInfo) => {

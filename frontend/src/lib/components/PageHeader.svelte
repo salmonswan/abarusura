@@ -25,5 +25,6 @@
     font-size: clamp(36px, 6vw, 72px);
     font-weight: 700;
     line-height: 1.1;
+    overflow-wrap: anywhere;
   }
 </style>

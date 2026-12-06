@@ -21,6 +21,14 @@ export const pageMeta: Record<string, PageMeta> = {
     title: 'Fixtures and results · Abarusura RFC',
     description: 'Fixtures and results for Abarusura RFC, the community rugby club in Hoima.',
   },
+  '/gallery': {
+    title: 'Gallery · Abarusura RFC',
+    description: 'Photo albums of Abarusura RFC match days and events in Hoima.',
+  },
+  '/gallery/album': {
+    title: 'Album · Abarusura RFC',
+    description: 'A photo album from an Abarusura RFC match day or event.',
+  },
   '/academy': {
     title: 'Academy · Abarusura RFC',
     description: 'The Abarusura RFC academy plays rugby with 5 primary and 3 secondary schools.',
