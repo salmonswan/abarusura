@@ -570,6 +570,48 @@ test('at 320 by 256 (400% zoom) the viewer with a 255-character wide title keeps
     expect(photo!.height, 'The photo keeps some space').toBeGreaterThanOrEqual(48)
     expect(photo!.y).toBeGreaterThanOrEqual(0)
     expect(photo!.y + photo!.height).toBeLessThanOrEqual(256)
+
+    // The title is not cut off: it scrolls in place, and keyboard users can reach it to scroll it.
+    const title = dialog.getByText(longTitle, { exact: true })
+    const titleBox = await title.boundingBox()
+    expect(titleBox!.y).toBeGreaterThanOrEqual(0)
+    expect(titleBox!.y + titleBox!.height).toBeLessThanOrEqual(256)
+    expect(await title.evaluate((element) => getComputedStyle(element).overflowY)).toBe('auto')
+    expect(await title.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true)
+    await expect(dialog.getByRole('button', { name: 'Close', exact: true }), 'The viewer opens with focus on Close').toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(title, 'The scrolling title takes keyboard focus').toBeFocused()
+    expect(await title.evaluate((element) => getComputedStyle(element).outlineStyle !== 'none'), 'Its focus is visible').toBe(true)
+    expect(await title.evaluate((element) => {
+      element.scrollTop = element.scrollHeight
+      return element.scrollTop + element.clientHeight >= element.scrollHeight - 1
+    }), 'The end of the title can be scrolled into view').toBe(true)
+  } finally { await cleanup(request) }
+})
+
+test('at 390 by 844 the viewer shows the whole of a 255-character wide title', async ({ page, request }) => {
+  try {
+    const longTitle = `${'W'.repeat(243)}${randomBytes(6).toString('hex')}`
+    const { id } = await newAlbumWithPhotos(request, 3, { title: longTitle })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`/gallery/album?id=${id}`)
+    await page.getByRole('region', { name: 'Photos' }).getByRole('button', { name: `Photo 2 of 3, ${longTitle}`, exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: longTitle })
+    await expect.poll(() => viewerImagesLoaded(page)).toBe(true)
+    const title = dialog.getByText(longTitle, { exact: true })
+    await expect(title).toBeVisible()
+    expect(await title.evaluate((element) => element.scrollHeight <= element.clientHeight && element.scrollWidth <= element.clientWidth),
+      'No part of the title is clipped').toBe(true)
+    const box = await title.boundingBox()
+    expect(box!.y).toBeGreaterThanOrEqual(0)
+    expect(box!.y + box!.height).toBeLessThanOrEqual(844)
+    await expect(title, 'A title that fits is not an extra tab stop').not.toHaveAttribute('tabindex')
+    const stage = await dialog.getByRole('img').locator('..').boundingBox()
+    expect(stage!.height, 'The photo keeps room').toBeGreaterThanOrEqual(200)
+    for (const name of ['Close', 'Previous photo', 'Next photo']) {
+      const control = await dialog.getByRole('button', { name, exact: true }).boundingBox()
+      expect(control!.y + control!.height, name).toBeLessThanOrEqual(844)
+    }
   } finally { await cleanup(request) }
 })
 

@@ -16,6 +16,10 @@
   let dialog: HTMLDialogElement
   let previousButton: HTMLButtonElement
   let nextButton: HTMLButtonElement
+  let closeButton: HTMLButtonElement
+  let titleBox: HTMLParagraphElement
+  // A title too long for its space scrolls in place, and then takes keyboard focus so it can be scrolled.
+  let titleScrolls = $state(false)
   let start: { id: number, x: number, y: number } | null = null
   let finished = false
 
@@ -38,7 +42,7 @@
 
   /** Tab and Shift+Tab wrap round the enabled controls, so focus never leaves the viewer. */
   function wrapFocus(event: KeyboardEvent) {
-    const controls = [...dialog.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
+    const controls = [...dialog.querySelectorAll<HTMLElement>('button:not(:disabled), [tabindex="0"]')]
     if (controls.length === 0) return
     const first = controls[0]
     const last = controls[controls.length - 1]
@@ -98,8 +102,17 @@
     close()
   }
 
+  function measureTitle() {
+    titleScrolls = titleBox.scrollHeight > titleBox.clientHeight + 1
+  }
+
   onMount(() => {
     dialog.showModal()
+    closeButton.focus()
+    measureTitle()
+    const observer = new ResizeObserver(measureTitle)
+    observer.observe(titleBox)
+    return () => observer.disconnect()
   })
 </script>
 
@@ -115,8 +128,9 @@
   {onpointercancel}
 >
   <div class="bar">
-    <p class="title">{title}</p>
-    <button type="button" class="control close" onclick={close}>Close</button>
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <p class="title" bind:this={titleBox} tabindex={titleScrolls ? 0 : undefined}>{title}</p>
+    <button type="button" class="control close" bind:this={closeButton} onclick={close}>Close</button>
   </div>
   <div class="stage">
     {#each loaded as i (i)}
@@ -177,13 +191,16 @@
     margin: 0;
     font-weight: 700;
     overflow-wrap: anywhere;
-    /* A long title takes two lines at most, so the photo and controls keep their space.
-       The full title is the dialog's name, in each photo's alt text and on the album page. */
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
+    /* The whole title shows when the screen has room. On a very short screen it keeps
+       about two lines and scrolls in place, so the photo and controls keep their space. */
+    max-height: max(3em, calc(100dvh - 240px));
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .title:focus-visible {
+    outline: 3px solid var(--white);
+    outline-offset: 2px;
   }
   .stage {
     flex: 1;
