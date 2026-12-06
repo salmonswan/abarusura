@@ -13,16 +13,35 @@ docker compose up -d
 
 ## Server
 
-The target is a shared Ubuntu host with host nginx and certbot. Directus lives at `https://abarusura-cms.fikia.app`; the static preview lives at `https://abarusura-preview.fikia.app`. Do not replace another site's nginx configuration or restart nginx.
+The target is a shared Ubuntu host with host nginx and certbot. Directus lives at `https://abarusura-cms.fikia.app`; the static preview lives at `https://abarusura-preview.fikia.app`. Follow the safety rules below.
 
-From the local repo root, copy the two Compose files and the complete `schema/`, `migrations/`, `extensions/fixture-rules/` and `extensions/album-rules/` directories. For example, with `SERVER` set to the host's SSH alias:
+### Where things live
 
-```sh
-ssh "$SERVER" 'mkdir -p /home/phi/abarusura/directus'
-rsync -av --exclude='.env' --exclude='make-env.sh' directus/ "$SERVER":/home/phi/abarusura/directus/
-```
+- CMS: `/opt/abarusura/directus`. It holds the two Compose files, `schema/`, `migrations/`, `extensions/` and the server `.env`.
+- Served site: `/var/www/abarusura-preview`. It holds the static build, which host nginx serves.
 
-Do not copy a laptop `.env`. On the server, write `/home/phi/abarusura/directus/.env` yourself, with mode 600. Never run `make-env.sh` there. Generate separate strong random values with `openssl rand -hex 32`; store the real values safely. Required entries are:
+### Deployments
+
+Deployments go through the factory. Nobody copies files from a laptop. The factory connects to the host as a dedicated deploy user and runs one fixed script there. The script:
+
+1. backs up the database and the uploads,
+2. swaps in the new release,
+3. checks health (`/server/ping` must return `pong`),
+4. rolls back to the previous release and backup if the health check fails.
+
+The manual steps in this README are a fallback for the host owner, not the normal way to deploy.
+
+### Safety rules
+
+- Never touch nginx: no edits, no replacements, no restarts.
+- Never touch the server `.env`: do not overwrite, copy over, print or regenerate it, and never run `make-env.sh` there.
+- Never run `docker compose down -v`: it deletes the database and uploads volumes.
+
+### First-time setup (done)
+
+The host owner did these steps once when the server was set up. They are kept for reference. Do not repeat them on the running server.
+
+Do not copy a laptop `.env`. On the server, the host owner wrote `/opt/abarusura/directus/.env` by hand, with mode 600. Never run `make-env.sh` there. Generate separate strong random values with `openssl rand -hex 32`; store the real values safely. Required entries are:
 
 ```dotenv
 DB_PASSWORD=<separate random database password>
@@ -34,16 +53,18 @@ ADMIN_PASSWORD=<separate random administrator password>
 Keep this file out of git. Do not replace an existing server's database password or signing secret during an upgrade. The bootstrap admin entries create the first administrator; changing them is not a password reset.
 
 ```sh
-cd /home/phi/abarusura/directus
+cd /opt/abarusura/directus
 chmod 600 .env
 docker compose -f docker-compose.yml -f docker-compose.server.yml config
 docker compose -f docker-compose.yml -f docker-compose.server.yml up -d
 curl -fsS http://127.0.0.1:8065/server/ping
 ```
 
-Expect `pong`. Port 8065 is free on the target host. Leave `DIRECTUS_PORT` unset there: the base file publishes only `127.0.0.1:8065`, not a public interface. The override adds no second port, enables the in-memory rate limiter and restarts both services unless stopped. Do not use `down -v` on the server: it deletes the database volume.
+Expect `pong`. Port 8065 is free on the target host. Leave `DIRECTUS_PORT` unset there: the base file publishes only `127.0.0.1:8065`, not a public interface. The override adds no second port, enables the in-memory rate limiter and restarts both services unless stopped. See the safety rules above about `down -v`.
 
 ### Host nginx and TLS
+
+The host owner did this setup once and it is done. Deploys and maintainers never touch nginx (see the safety rules above). The steps stay here for reference.
 
 Point the CMS DNS record at the host. Add a dedicated site file, not a replacement for the shared nginx configuration. Before the certificate exists, use an HTTP-only server for this name with the ACME location below. Create `/home/phi/abarusura/acme` and allow nginx to traverse and read it. Validate and reload nginx, then obtain the certificate without restarting it:
 
@@ -91,16 +112,16 @@ Run `sudo nginx -t && sudo systemctl reload nginx` after installing it. Never re
 
 ## Upgrade
 
-Do the steps below in order. Compose commands need the server `.env` in place, because the Compose files interpolate `DB_PASSWORD`. Never print its values.
+The factory deploy script does these steps on every deploy. Run them by hand only as the host owner's fallback. Do the steps below in order. Compose commands need the server `.env` in place, because the Compose files interpolate `DB_PASSWORD`. Never print its values.
 
 ### 1. Back up
 
-Back up the database before `git pull` and rsync. The dump holds password hashes, tokens and draft fixtures. Keep it outside `/home/phi/abarusura/directus` and outside any git checkout, so rsync and git never touch it, and make it readable by the owner only. Never commit it.
+Back up the database before the swap. The dump holds password hashes, tokens and draft fixtures. Keep it outside `/opt/abarusura/directus` and outside any git checkout, so deploys and git never touch it, and make it readable by the owner only. Never commit it.
 
 ```sh
 mkdir -p /home/phi/abarusura-backups
 chmod 700 /home/phi/abarusura-backups
-cd /home/phi/abarusura/directus
+cd /opt/abarusura/directus
 umask 077
 BACKUP=/home/phi/abarusura-backups/directus-$(date +%Y%m%d-%H%M%S).sql
 docker compose -f docker-compose.yml -f docker-compose.server.yml exec -T db pg_dump -U directus -d directus --clean --if-exists > "$BACKUP"
@@ -119,16 +140,16 @@ ls -l "$UPLOADS"
 
 Check that the file is not empty before you go on. Note the commit or copy of the Compose files that is running now; a rollback needs them. To test the restore steps, load a dump into a throwaway database first, not into production.
 
-### 2. Pull or rsync
+### 2. Put the new release in place
 
-Run `git pull` in the source checkout and repeat the rsync above, preserving the server `.env`. If the server uses a git checkout instead, pull there.
+Put the new release files (the two Compose files and the complete `schema/`, `migrations/`, `extensions/fixture-rules/` and `extensions/album-rules/` directories) into `/opt/abarusura/directus`. Keep the server `.env` as it is. Do not copy files from a laptop.
 
 ### 3. Check proxy variables
 
 Directus 12.7.0 honours `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` for outgoing requests. Check that the server injects none of them into containers before you start the new image:
 
 ```sh
-cd /home/phi/abarusura/directus
+cd /opt/abarusura/directus
 docker compose -f docker-compose.yml -f docker-compose.server.yml config | grep -i proxy
 grep -i proxies ~/.docker/config.json
 ```
@@ -138,7 +159,7 @@ Expect no output from either command. The `config` output contains secrets, so p
 ### 4. Start
 
 ```sh
-cd /home/phi/abarusura/directus
+cd /opt/abarusura/directus
 docker compose -f docker-compose.yml -f docker-compose.server.yml up -d --force-recreate directus
 curl -fsS http://127.0.0.1:8065/server/ping
 docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$(docker compose -f docker-compose.yml -f docker-compose.server.yml ps -q directus)" | grep -i proxy
@@ -154,18 +175,18 @@ Starting a new image also runs the Directus core migrations during bootstrap, be
 
 ### Restore or roll back
 
-Restore the backup and run the previous image against it:
+The factory deploy script rolls back on its own when the health check fails. Use these steps by hand only as the host owner's fallback. Restore the backup and run the previous image against it:
 
 ```sh
-cd /home/phi/abarusura/directus
+cd /opt/abarusura/directus
 docker compose -f docker-compose.yml -f docker-compose.server.yml stop directus
 docker compose -f docker-compose.yml -f docker-compose.server.yml exec -T db psql -U directus -d directus -v ON_ERROR_STOP=1 -1 < "$BACKUP"
 ```
 
-Set `BACKUP` to the dump file from step 1. Then put back the previous Compose files: check out the previous commit in the source checkout and repeat the rsync, or check it out in the server git checkout. The old image must run against the old database. Then recreate `directus` and check it:
+Set `BACKUP` to the dump file from step 1. Then put back the previous release files in `/opt/abarusura/directus`, keeping the server `.env`. The old image must run against the old database. Then recreate `directus` and check it:
 
 ```sh
-cd /home/phi/abarusura/directus
+cd /opt/abarusura/directus
 docker compose -f docker-compose.yml -f docker-compose.server.yml up -d --force-recreate directus
 curl -fsS http://127.0.0.1:8065/server/ping
 ```
