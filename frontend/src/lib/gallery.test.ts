@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { albumDate, albumHref, kindLabel, MAX_ALBUM_ID, parseAlbumId, photoAlt, thumbUrl } from './gallery'
+import {
+  albumDate, albumHref, kindLabel, MAX_ALBUM_ID, parseAlbumId, photoAlt, photoCaption, stepPhoto, swipeStep, thumbUrl, viewerIndexes, webUrl,
+} from './gallery'
 
 describe('parseAlbumId', () => {
   it.each([
@@ -94,5 +96,89 @@ describe('photoAlt', () => {
   it('numbers the photo and names the album', () => {
     expect(photoAlt(1, 50, 'Kabalega 7s')).toBe('Photo 1 of 50, Kabalega 7s')
     expect(photoAlt(50, 50, 'Kabalega 7s')).toBe('Photo 50 of 50, Kabalega 7s')
+  })
+})
+
+describe('webUrl', () => {
+  it('is the photo route with no size, the public web copy', () => {
+    const photo = 'https://cms.example.org/album-photos/0b4a0c5e-8a5f-4f0e-9a51-6f3b1f0f8c11'
+    expect(webUrl(photo)).toBe(photo)
+  })
+})
+
+describe('stepPhoto', () => {
+  it('moves to the next or previous photo', () => {
+    expect(stepPhoto(0, 1, 3)).toBe(1)
+    expect(stepPhoto(1, 1, 3)).toBe(2)
+    expect(stepPhoto(2, -1, 3)).toBe(1)
+    expect(stepPhoto(1, -1, 3)).toBe(0)
+  })
+
+  it('does not move past either end and never wraps', () => {
+    expect(stepPhoto(0, -1, 3)).toBeNull()
+    expect(stepPhoto(2, 1, 3)).toBeNull()
+    expect(stepPhoto(0, 1, 1)).toBeNull()
+    expect(stepPhoto(0, -1, 1)).toBeNull()
+  })
+
+  it('does not move for a zero step', () => {
+    expect(stepPhoto(1, 0, 3)).toBeNull()
+  })
+})
+
+describe('swipeStep', () => {
+  it('goes to the next photo on a left swipe and the previous on a right swipe', () => {
+    expect(swipeStep(-80, 5)).toBe(1)
+    expect(swipeStep(80, -5)).toBe(-1)
+  })
+
+  it('needs at least 50px across', () => {
+    expect(swipeStep(-50, 0)).toBe(1)
+    expect(swipeStep(50, 0)).toBe(-1)
+    expect(swipeStep(-49, 0)).toBe(0)
+    expect(swipeStep(49, 0)).toBe(0)
+    expect(swipeStep(0, 0)).toBe(0)
+  })
+
+  it('ignores a move that is mostly up or down', () => {
+    expect(swipeStep(-60, 80)).toBe(0)
+    expect(swipeStep(60, -80)).toBe(0)
+    expect(swipeStep(-60, 60)).toBe(0)
+    expect(swipeStep(-60, -59)).toBe(1)
+  })
+
+  it('takes a different threshold', () => {
+    expect(swipeStep(-90, 0, 100)).toBe(0)
+    expect(swipeStep(-100, 0, 100)).toBe(1)
+  })
+})
+
+describe('viewerIndexes', () => {
+  it('loads the first photo and the next one', () => {
+    expect(viewerIndexes(0, 50)).toEqual([0, 1])
+  })
+
+  it('loads a middle photo and both neighbours', () => {
+    expect(viewerIndexes(24, 50)).toEqual([23, 24, 25])
+  })
+
+  it('loads the last photo and the one before it', () => {
+    expect(viewerIndexes(49, 50)).toEqual([48, 49])
+  })
+
+  it('loads only the photo in an album of one', () => {
+    expect(viewerIndexes(0, 1)).toEqual([0])
+  })
+
+  it('loads nothing for an empty album or an index out of range', () => {
+    expect(viewerIndexes(0, 0)).toEqual([])
+    expect(viewerIndexes(5, 3)).toEqual([])
+    expect(viewerIndexes(-1, 3)).toEqual([])
+  })
+})
+
+describe('photoCaption', () => {
+  it('numbers the photo', () => {
+    expect(photoCaption(2, 3)).toBe('Photo 2 of 3')
   })
 })
