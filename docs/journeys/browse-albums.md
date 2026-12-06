@@ -1,7 +1,7 @@
 # Journey: a fan browses match and event albums
 User: fan or sponsor on a phone, often on slow or costly data
 Steps:
-1. Open Gallery from the main menu.
+1. Open Gallery from the main menu, or select the latest album on the home page.
 2. See the published albums, newest first, each with its title, Match or Event, its date in Kampala time and a cover thumbnail.
 3. Select an album.
 4. Scroll through its photos and tap one. It opens full screen with the caption "Photo N of M" and the album title.
