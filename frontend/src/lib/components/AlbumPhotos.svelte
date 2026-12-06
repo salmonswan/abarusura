@@ -3,12 +3,21 @@
   import { loadAlbum, type Album } from '../albums-api'
   import { albumDate, kindLabel, photoAlt, thumbUrl } from '../gallery'
   import PageHeader from './PageHeader.svelte'
+  import PhotoViewer from './PhotoViewer.svelte'
 
   let album = $state<Album | null>(null)
   let requestState = $state<'loading' | 'ready' | 'missing' | 'error'>('loading')
   let mounted = false
   let rawId: string | null = null
   let region: HTMLElement
+  let viewing = $state<number | null>(null)
+  const thumbs: HTMLButtonElement[] = []
+
+  function closeViewer(index: number) {
+    viewing = null
+    // Back on the thumbnail of the photo last shown in the viewer, without scrolling the album.
+    thumbs[index]?.focus({ preventScroll: true })
+  }
 
   const heading = $derived(
     requestState === 'ready' && album ? album.title : requestState === 'missing' ? 'Album not found' : 'Album',
@@ -61,14 +70,16 @@
       <ul class="photos">
         {#each album.photos as photo, index}
           <li>
-            <img
-              src={thumbUrl(photo)}
-              alt={photoAlt(index + 1, album.photos.length, album.title)}
-              width="480"
-              height="360"
-              loading="lazy"
-              decoding="async"
-            />
+            <button type="button" class="thumb" bind:this={thumbs[index]} onclick={() => { viewing = index }}>
+              <img
+                src={thumbUrl(photo)}
+                alt={photoAlt(index + 1, album.photos.length, album.title)}
+                width="480"
+                height="360"
+                loading="lazy"
+                decoding="async"
+              />
+            </button>
           </li>
         {/each}
       </ul>
@@ -77,6 +88,11 @@
   <noscript><p>Turn on JavaScript to see the photos.</p></noscript>
   <p class="back"><a href="/gallery">Back to the gallery</a></p>
 </section>
+
+{#if viewing !== null && album !== null}
+  <!-- Outside the Photos region, so the region holds thumbnails only. -->
+  <PhotoViewer photos={album.photos} title={album.title} index={viewing} onclose={closeViewer} />
+{/if}
 
 <style>
   .album {
@@ -103,11 +119,20 @@
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
     gap: 8px;
   }
-  .photos li {
+  .thumb {
+    display: block;
+    width: 100%;
     aspect-ratio: 4 / 3;
+    padding: 0;
+    border: 0;
     background: #eef0f6;
     border-radius: 4px;
     overflow: hidden;
+    cursor: zoom-in;
+  }
+  .thumb:focus-visible {
+    outline: 3px solid var(--navy);
+    outline-offset: 3px;
   }
   .photos img {
     display: block;

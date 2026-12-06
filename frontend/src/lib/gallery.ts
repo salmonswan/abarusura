@@ -46,3 +46,32 @@ export function albumDate(date: string): string {
 export function photoAlt(n: number, m: number, title: string): string {
   return `Photo ${n} of ${m}, ${title}`
 }
+
+/** "Photo N of M", the viewer caption. */
+export function photoCaption(n: number, m: number): string {
+  return `Photo ${n} of ${m}`
+}
+
+/** The web copy of a photo on the CMS photo route (1600px WebP). The original file stays private. */
+export function webUrl(photoUrl: string): string {
+  return photoUrl
+}
+
+/** The index one step on, or null when that would go past either end. The count never wraps. */
+export function stepPhoto(index: number, delta: number, count: number): number | null {
+  if (delta === 0) return null
+  const next = index + delta
+  return next >= 0 && next < count ? next : null
+}
+
+/** 1 for a left swipe (next photo), -1 for a right swipe (previous photo), 0 for anything else. */
+export function swipeStep(dx: number, dy: number, threshold = 50): -1 | 0 | 1 {
+  if (Math.abs(dx) < threshold || Math.abs(dx) <= Math.abs(dy)) return 0
+  return dx < 0 ? 1 : -1
+}
+
+/** The photo shown and the neighbours that exist: the only web copies the viewer loads. */
+export function viewerIndexes(index: number, count: number): number[] {
+  if (index < 0 || index >= count) return []
+  return [index - 1, index, index + 1].filter((i) => i >= 0 && i < count)
+}
