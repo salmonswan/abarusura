@@ -269,7 +269,7 @@ Build the static preview with `VITE_DIRECTUS_URL=https://abarusura-cms.fikia.app
 VITE_DIRECTUS_URL=https://abarusura-cms.fikia.app npm run build
 ```
 
-Without it, the build defaults to localhost and visitors see the fixture error state. A Content-Security-Policy on the preview host must include `https://abarusura-cms.fikia.app` in `connect-src` alongside its existing sources.
+Without it, the build defaults to localhost and visitors see the fixture error state. A Content-Security-Policy on the preview host must include `https://abarusura-cms.fikia.app` in `connect-src` alongside its existing sources. It must also allow `frame-src https://www.youtube-nocookie.com`, or album highlights will not play.
 
 The override uses `CORS_ORIGIN: array:https://abarusura-preview.fikia.app` to force a one-element allowlist. In Directus 12.7.0 (checked), a plain single-origin string emits that origin's header for every request; the array form omits the header for other origins.
 

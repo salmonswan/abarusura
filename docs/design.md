@@ -54,6 +54,7 @@ A 12px band of diagonal red and navy stripes, `repeating-linear-gradient(135deg,
   - Dimmed steps change colour, not opacity, and still meet 4.5:1. With reduced motion nothing fades or counts: the count shows 8, the ball and the picture still follow the step.
   - With scripts off every step is fully readable, the count shows 8 and the first stage picture shows. Only the current stage picture is exposed to screen readers. On small screens each step has its own picture above its text.
   - The red end band has the kicker "TRY LINE", the heading "Run with the warriors" and a white "Come to training" button linking to `/fixtures`.
+- **Album highlights:** YouTube highlights sit under an h2 "Highlights" after the album description. Each is a 16:9 navy box with a red play disc and its name in white, and a navy focus outline on white like the photo thumbnails, with a "Watch on YouTube" link under it. Nothing loads from YouTube until a visitor presses play; then the box becomes the www.youtube-nocookie.com player in place. Nothing animates.
 - Every inner page uses the same header, stripe and footer.
 
 ## Small screens
