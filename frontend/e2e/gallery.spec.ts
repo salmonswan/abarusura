@@ -736,6 +736,9 @@ test('an album plays a YouTube highlight in place, loading nothing from YouTube 
     const region = page.getByRole('region', { name: 'Photos' })
     const heading = region.getByRole('heading', { level: 2, name: 'Highlights', exact: true })
     await expect(heading).toBeVisible()
+    // Navy on the white album panel, not the global white heading colour.
+    await expect(heading).toHaveCSS('color', 'rgb(12, 20, 50)')
+    await expect(region).toHaveCSS('background-color', 'rgb(255, 255, 255)')
 
     // The heading comes after the description and before the photo grid.
     const order = await page.evaluate(() => {
@@ -896,12 +899,22 @@ test('an album with highlights reflows at 320px before and after play', async ({
     const region = await page.getByRole('region', { name: 'Photos' }).boundingBox()
     expect(box!.x).toBeGreaterThanOrEqual(region!.x)
     expect(box!.x + box!.width).toBeLessThanOrEqual(region!.x + region!.width)
-    expect(box!.height, 'At least 16:9').toBeGreaterThanOrEqual(Math.floor((box!.width * 9) / 16))
+    const button = await play.boundingBox()
+    expect(Math.abs(box!.height - (box!.width * 9) / 16), 'The box is 16:9').toBeLessThanOrEqual(1)
+    expect(Math.abs(button!.height - box!.height), 'The play button fills the 16:9 box').toBeLessThanOrEqual(1)
+    expect(Math.abs(button!.width - box!.width)).toBeLessThanOrEqual(1)
+    // Page position, as focusing the player may scroll the viewport.
+    const watchTop = () => page.getByRole('link', { name: 'Watch on YouTube', exact: true })
+      .evaluate((link) => link.getBoundingClientRect().top + window.scrollY)
+    const watchBefore = await watchTop()
 
     await play.click()
     const frame = await page.locator('iframe').boundingBox()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
     expect(Math.abs(frame!.height - (frame!.width * 9) / 16)).toBeLessThanOrEqual(1)
+    expect(Math.abs(frame!.height - button!.height), 'The player is the same size as the button it replaced').toBeLessThanOrEqual(1)
+    const watchAfter = await watchTop()
+    expect(Math.abs(watchAfter - watchBefore), 'Content below does not move on play').toBeLessThanOrEqual(1)
   } finally { await cleanup(request) }
 })
 

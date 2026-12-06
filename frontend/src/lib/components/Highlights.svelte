@@ -70,6 +70,8 @@
     text-transform: uppercase;
     letter-spacing: 0.02em;
     margin: 0 0 12px;
+    /* The global heading colour is white for dark sections; this sits on the white album panel. */
+    color: var(--navy);
   }
   ul {
     list-style: none;
@@ -80,15 +82,23 @@
     gap: 16px;
   }
   li { min-width: 0; }
+  /* The box is always exactly 16:9. Its child fills it absolutely, so a long label can never grow it
+     and nothing below moves when the player replaces the button. */
   .box {
+    position: relative;
     width: 100%;
     aspect-ratio: 16 / 9;
-    display: grid;
     background: var(--navy);
     border-radius: 4px;
   }
-  .facade {
+  .facade,
+  iframe {
+    position: absolute;
+    inset: 0;
     width: 100%;
+    height: 100%;
+  }
+  .facade {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -103,21 +113,30 @@
     font-weight: 700;
     text-align: center;
     cursor: pointer;
+    overflow: hidden;
   }
   .facade:focus-visible {
     outline: 3px solid var(--navy);
     outline-offset: 3px;
   }
-  .disc { flex: none; }
+  .disc {
+    flex: none;
+    width: clamp(40px, 16%, 64px);
+    height: auto;
+  }
+  /* Long titles are cut to two lines on screen. The button's accessible name keeps the full title. */
   .label {
     max-width: 100%;
     overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    line-height: 1.3;
   }
   iframe {
     display: block;
-    width: 100%;
-    height: 100%;
-    min-height: 0;
     border: 0;
     border-radius: 4px;
   }
