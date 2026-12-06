@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { expect, test, type APIRequestContext } from '@playwright/test'
+import { png } from './support/png'
 
 const base = 'http://localhost:8065'
 const credentials = Object.fromEntries(
@@ -11,6 +12,8 @@ const credentials = Object.fromEntries(
     }),
 )
 const fixtureIds = new Set<number>()
+const albumIds = new Set<number>()
+const fileIds = new Set<string>()
 const userIds = new Set<string>()
 let admin = ''
 const headers = (token: string): Record<string, string> => token ? { Authorization: `Bearer ${token}` } : {}
@@ -31,6 +34,21 @@ async function createFixture(request: APIRequestContext, token: string, data = f
   return response
 }
 
+async function createAlbum(request: APIRequestContext, token: string, data: Record<string, unknown>) {
+  const response = await request.post(`${base}/items/albums`, { headers: headers(token), data: { kind: 'match', date: '2099-12-06', ...data } })
+  if (response.ok()) albumIds.add((await response.json()).data.id)
+  return response
+}
+
+async function uploadFile(request: APIRequestContext, token: string) {
+  const name = `access-test-${randomBytes(6).toString('hex')}.png`
+  const response = await request.post(`${base}/files`, {
+    headers: headers(token), multipart: { title: name, file: { name, mimeType: 'image/png', buffer: png(4, 4) } },
+  })
+  if (response.ok()) fileIds.add((await response.json()).data.id)
+  return response
+}
+
 async function staffToken(request: APIRequestContext) {
   const roles = await request.get(`${base}/roles?filter[name][_eq]=Club%20staff`, { headers: headers(admin) })
   expect(roles.status()).toBe(200)
@@ -47,6 +65,16 @@ async function staffToken(request: APIRequestContext) {
 
 async function cleanup(request: APIRequestContext) {
   const failures: string[] = []
+  for (const id of albumIds) {
+    const response = await request.delete(`${base}/items/albums/${id}`, { headers: headers(admin) })
+    if (response.status() === 204) albumIds.delete(id)
+    else failures.push(`album ${id}: ${response.status()}`)
+  }
+  for (const id of fileIds) {
+    const response = await request.delete(`${base}/files/${id}`, { headers: headers(admin) })
+    if (response.status() === 204) fileIds.delete(id)
+    else failures.push(`file ${id}: ${response.status()}`)
+  }
   for (const id of fixtureIds) {
     const response = await request.delete(`${base}/items/fixtures/${id}`, { headers: headers(admin) })
     if (response.status() === 204) fixtureIds.delete(id)
@@ -258,7 +286,14 @@ test('public policy grants only published fixture reads', async ({ request }) =>
       'filter[policy][_eq]': policyId, fields: 'collection,action', limit: '-1',
     })}`, { headers: headers(admin) })
     expect(permissions.status()).toBe(200)
-    expect((await permissions.json()).data, 'Public permissions').toEqual([{ collection: 'fixtures', action: 'read' }])
+    const granted = ((await permissions.json()).data as { collection: string, action: string }[])
+      .sort((a, b) => a.collection === b.collection ? (a.action < b.action ? -1 : 1) : (a.collection < b.collection ? -1 : 1))
+    // Album reads are limited to published albums by the album-rules hook, tested below.
+    expect(granted, 'Public permissions').toEqual([
+      { collection: 'albums', action: 'read' },
+      { collection: 'albums_files', action: 'read' },
+      { collection: 'fixtures', action: 'read' },
+    ])
   } finally { await cleanup(request) }
 })
 
@@ -430,5 +465,253 @@ test('CORS allows only the local site', async ({ request }) => {
     expect(local.headers()['access-control-allow-origin']).toBe('http://localhost:4173')
     const foreign = await request.get(`${base}/server/ping`, { headers: { Origin: 'https://example.org' } })
     expect(foreign.headers()['access-control-allow-origin']).toBeUndefined()
+  } finally { await cleanup(request) }
+})
+
+async function publishedAndDraftAlbums(request: APIRequestContext) {
+  const secret = `Draft-${randomBytes(12).toString('hex')}`
+  const publishedFile = await uploadFile(request, admin)
+  expect(publishedFile.status()).toBe(200)
+  const draftFile = await uploadFile(request, admin)
+  expect(draftFile.status()).toBe(200)
+  const fileP = (await publishedFile.json()).data.id as string
+  const fileD = (await draftFile.json()).data.id as string
+  const published = await createAlbum(request, admin, { status: 'published', title: 'Access test album', photos: [{ directus_files_id: fileP, sort: 1 }] })
+  expect(published.status()).toBe(200)
+  const draft = await createAlbum(request, admin, {
+    status: 'draft', title: secret, description: secret,
+    highlights: [{ title: secret, url: 'https://youtu.be/dQw4w9WgXcQ' }],
+    photos: [{ directus_files_id: fileD, sort: 1 }],
+  })
+  expect(draft.status()).toBe(200)
+  const publishedId = (await published.json()).data.id as number
+  const draftId = (await draft.json()).data.id as number
+  const links = await request.get(`${base}/items/albums_files?${new URLSearchParams({
+    filter: JSON.stringify({ albums_id: { _in: [publishedId, draftId] } }), fields: 'id,albums_id',
+  })}`, { headers: headers(admin) })
+  const rows = (await links.json()).data as { id: number, albums_id: number }[]
+  return {
+    secret, fileP, fileD, publishedId, draftId,
+    publishedLink: rows.find((row) => row.albums_id === publishedId)!.id,
+    draftLink: rows.find((row) => row.albums_id === draftId)!.id,
+  }
+}
+
+test('public reads only published albums and their photo links', async ({ request }) => {
+  try {
+    const { secret, fileD, publishedId, draftId, publishedLink, draftLink } = await publishedAndDraftAlbums(request)
+    const albums = await request.get(`${base}/items/albums?limit=-1`)
+    expect(albums.status()).toBe(200)
+    const albumRows = (await albums.json()).data as { id: number }[]
+    expect(albumRows.map((row) => row.id)).toContain(publishedId)
+    expect(albumRows.map((row) => row.id)).not.toContain(draftId)
+    expect((await request.get(`${base}/items/albums/${draftId}`)).status()).toBe(403)
+    const drafts = await request.get(`${base}/items/albums?filter[status][_eq]=draft`)
+    expect((await drafts.json()).data).toEqual([])
+    const links = await request.get(`${base}/items/albums_files?limit=-1`)
+    expect(links.status()).toBe(200)
+    const linkRows = (await links.json()).data as { id: number }[]
+    expect(linkRows.map((row) => row.id)).toContain(publishedLink)
+    expect(linkRows.map((row) => row.id)).not.toContain(draftLink)
+    expect((await request.get(`${base}/items/albums_files/${draftLink}`)).status()).toBe(403)
+    // Nested reads and relational filters must not reach the draft album, its photo links or any file record.
+    const nested = [
+      '/items/albums?limit=-1&fields=*,photos.*,photos.albums_id.*,photos.albums_id.photos.*',
+      `/items/albums?limit=-1&filter[photos][directus_files_id][_eq]=${fileD}`,
+      '/items/albums_files?limit=-1&fields=*,albums_id.*,albums_id.photos.*',
+      `/items/albums_files?limit=-1&filter[albums_id][title][_eq]=${secret}`,
+      `/items/albums_files?limit=-1&filter[directus_files_id][_eq]=${fileD}`,
+      `/items/albums/${publishedId}?fields=*,photos.*,photos.albums_id.*`,
+    ]
+    for (const path of nested) {
+      const response = await request.get(`${base}${path}`)
+      expect(response.status(), path).toBe(200)
+      const text = await response.text()
+      expect(text, `${path} must not reveal the draft`).not.toContain(secret)
+      expect(text, `${path} must not reveal the draft photo`).not.toContain(fileD)
+    }
+    for (const path of [
+      '/items/albums?fields=photos.directus_files_id.*', '/items/albums_files?fields=directus_files_id.*',
+      `/items/albums/${publishedId}?fields=photos.directus_files_id.filename_disk`,
+      '/items/albums_files?fields=directus_files_id.filename_disk',
+    ]) {
+      // Directus 12.7.0 drops fields Public may not read from nested selections (checked: 200 with
+      // only the junction id). Either a refusal or a response without any file record is acceptable.
+      const response = await request.get(`${base}${path}`)
+      expect.soft([200, 403], path).toContain(response.status())
+      const text = await response.text()
+      for (const key of ['filename_disk', 'filename_download', 'storage', 'filesize', 'uploaded_by']) {
+        expect.soft(text, `${path} must not return file records to Public`).not.toContain(`"${key}"`)
+      }
+    }
+  } finally { await cleanup(request) }
+})
+
+test('public metadata cannot probe draft albums or their photo links', async ({ request }) => {
+  try {
+    const { secret } = await publishedAndDraftAlbums(request)
+    const probes: [string, Record<string, unknown>, Record<string, unknown>][] = [
+      ['albums', { title: { _eq: secret } }, { title: { _eq: `Unmatched-${secret}` } }],
+      ['albums_files', { albums_id: { title: { _eq: secret } } }, { albums_id: { title: { _eq: `Unmatched-${secret}` } } }],
+    ]
+    for (const [collection, match, unmatched] of probes) {
+      const paths = [`/items/${collection}`, `/items/%61${collection.slice(1)}`, `/items/${collection}/`, `/ITEMS/${collection}`, `/items//${collection}`]
+      for (const path of paths) {
+        for (const transport of ['GET', 'SEARCH URL', 'SEARCH body']) {
+          for (const meta of ['total_count,filter_count', '*']) {
+            const probe = async (filter: Record<string, unknown>) => {
+              const query = { limit: 0, meta, filter }
+              const url = `${base}${path}?${new URLSearchParams({ limit: '0', meta, filter: JSON.stringify(filter) })}`
+              const response = transport === 'SEARCH body'
+                ? await request.fetch(`${base}${path}`, { method: 'SEARCH', data: { query } })
+                : await request.fetch(url, { method: transport === 'GET' ? 'GET' : 'SEARCH', data: {} })
+              expect(response.status(), `${transport} ${path}`).toBe(200)
+              const body = await response.json()
+              expect(body.data).toEqual([])
+              return body.meta
+            }
+            const label = `${transport} ${path} meta=${meta}`
+            expect.soft(await probe(match), `${label}: no metadata`).toBeUndefined()
+            expect.soft(await probe(unmatched), `${label}: no metadata`).toBeUndefined()
+          }
+        }
+      }
+    }
+  } finally { await cleanup(request) }
+})
+
+test('public aggregates and GraphQL exclude draft albums and their photo links', async ({ request }) => {
+  try {
+    const { secret, publishedId, draftId, publishedLink, draftLink } = await publishedAndDraftAlbums(request)
+    const albums = { id: { _in: [publishedId, draftId] } }
+    const links = { id: { _in: [publishedLink, draftLink] } }
+    const read = async (method: string, collection: string, query: Record<string, unknown>) => {
+      const response = method === 'GET'
+        ? await request.get(`${base}/items/${collection}?${new URLSearchParams(Object.fromEntries(
+          Object.entries(query).map(([key, value]) => [key, Array.isArray(value) ? value.join(',') : JSON.stringify(value)]),
+        ))}`)
+        : await request.fetch(`${base}/items/${collection}`, { method, data: { query } })
+      expect(response.status(), `${method} ${collection} ${JSON.stringify(query)}`).toBe(200)
+      return (await response.json()).data as Record<string, unknown>[]
+    }
+    for (const method of ['GET', 'SEARCH']) {
+      for (const [collection, filter] of [['albums', albums], ['albums_files', links]] as const) {
+        const count = await read(method, collection, { aggregate: { count: ['*'] }, filter })
+        expect(Number(count[0]!.count), `${method} ${collection} count`).toBe(1)
+        const distinct = await read(method, collection, { aggregate: { countDistinct: ['id'] }, filter })
+        expect(Number((distinct[0]!.countDistinct as { id: unknown }).id), `${method} ${collection} countDistinct`).toBe(1)
+      }
+      const groups = await read(method, 'albums', { aggregate: { count: ['*'] }, groupBy: ['status'], filter: albums })
+      expect(groups.map((group) => group.status), `${method} groupBy status`).toEqual(['published'])
+      const linkGroups = await read(method, 'albums_files', { aggregate: { count: ['*'] }, groupBy: ['albums_id'], filter: links })
+      expect(linkGroups.map((group) => group.albums_id), `${method} groupBy albums_id`).toEqual([publishedId])
+      for (const filter of [{ status: { _eq: 'draft' } }, { title: { _eq: secret } }, { id: { _eq: draftId } }]) {
+        const probe = await read(method, 'albums', { aggregate: { count: ['*'] }, filter })
+        expect(Number(probe[0]!.count), `${method} ${JSON.stringify(filter)}`).toBe(0)
+      }
+      const linkProbe = await read(method, 'albums_files', { aggregate: { count: ['*'] }, filter: { albums_id: { _eq: draftId } } })
+      expect(Number(linkProbe[0]!.count)).toBe(0)
+    }
+    const response = await request.post(`${base}/graphql`, { data: { query: `{
+      albums(filter: { id: { _in: [${publishedId}, ${draftId}] } }) { id status photos { id directus_files_id } }
+      albums_aggregated(filter: { id: { _in: [${publishedId}, ${draftId}] } }) { count { id } }
+      drafts: albums_aggregated(filter: { status: { _eq: "draft" } }) { count { id } }
+      groups: albums_aggregated(groupBy: ["status"], filter: { id: { _in: [${publishedId}, ${draftId}] } }) { group count { id } }
+      albums_files(filter: { id: { _in: [${publishedLink}, ${draftLink}] } }) { id albums_id { id title } }
+      links: albums_files_aggregated(filter: { id: { _in: [${publishedLink}, ${draftLink}] } }) { count { id } }
+    }` } })
+    expect(response.status()).toBe(200)
+    const body = await response.json()
+    expect(body.errors).toBeUndefined()
+    expect(body.data.albums.map((row: { id: string }) => row.id)).toEqual([String(publishedId)])
+    expect(Number(body.data.albums_aggregated[0].count.id)).toBe(1)
+    expect(Number(body.data.drafts[0].count.id)).toBe(0)
+    expect(body.data.groups.map((group: { group: { status: string } }) => group.group.status)).toEqual(['published'])
+    expect(body.data.albums_files.map((row: { id: string }) => row.id)).toEqual([String(publishedLink)])
+    expect(Number(body.data.links[0].count.id)).toBe(1)
+    expect(JSON.stringify(body)).not.toContain(secret)
+    for (const query of [
+      `{ draft: albums_by_id(id: ${draftId}) { id title } }`,
+      `{ draft: albums_files_by_id(id: ${draftLink}) { id directus_files_id } }`,
+    ]) {
+      const byId = await (await request.post(`${base}/graphql`, { data: { query } })).json()
+      expect(byId.data?.draft ?? null, query).toBeNull()
+      expect(byId.errors?.[0]?.extensions?.code, query).toBe('FORBIDDEN')
+    }
+  } finally { await cleanup(request) }
+})
+
+test('a user without a role cannot read draft albums or their photo links', async ({ request }) => {
+  try {
+    const { publishedId, draftId, publishedLink, draftLink } = await publishedAndDraftAlbums(request)
+    const email = `roleless-${randomBytes(12).toString('hex')}@example.org`
+    const password = randomBytes(24).toString('hex')
+    const user = await request.post(`${base}/users`, { headers: headers(admin), data: { email, password, role: null } })
+    expect(user.status()).toBe(200)
+    userIds.add((await user.json()).data.id)
+    const token = await login(request, email, password)
+    const albums = await request.get(`${base}/items/albums?limit=-1`, { headers: headers(token) })
+    const ids = (await albums.json()).data.map((row: { id: number }) => row.id)
+    expect(ids).toContain(publishedId)
+    expect(ids).not.toContain(draftId)
+    const links = await request.get(`${base}/items/albums_files?limit=-1`, { headers: headers(token) })
+    const linkIds = (await links.json()).data.map((row: { id: number }) => row.id)
+    expect(linkIds).toContain(publishedLink)
+    expect(linkIds).not.toContain(draftLink)
+    expect((await request.get(`${base}/items/albums/${draftId}`, { headers: headers(token) })).status()).toBe(403)
+    expect((await request.get(`${base}/items/albums_files/${draftLink}`, { headers: headers(token) })).status()).toBe(403)
+    const meta = await request.get(`${base}/items/albums?meta=*`, { headers: headers(token) })
+    expect((await meta.json()).meta).toBeUndefined()
+  } finally { await cleanup(request) }
+})
+
+test('staff can manage albums and files but not settings, users or access', async ({ request }) => {
+  try {
+    const staff = await staffToken(request)
+    const file = await uploadFile(request, staff.token)
+    expect(file.status()).toBe(200)
+    const fileId = (await file.json()).data.id as string
+    expect((await request.get(`${base}/files/${fileId}`, { headers: headers(staff.token) })).status()).toBe(200)
+    expect((await request.patch(`${base}/files/${fileId}`, { headers: headers(staff.token), data: { title: 'Renamed photo' } })).status()).toBe(200)
+    expect((await request.get(`${base}/folders`, { headers: headers(staff.token) })).status()).toBe(200)
+    expect((await request.post(`${base}/folders`, { headers: headers(staff.token), data: { name: 'Access test' } })).status()).toBe(403)
+    const created = await createAlbum(request, staff.token, { title: 'Staff album' })
+    expect(created.status()).toBe(200)
+    const albumId = (await created.json()).data.id as number
+    const link = await request.post(`${base}/items/albums_files`, { headers: headers(staff.token), data: { albums_id: albumId, directus_files_id: fileId, sort: 1 } })
+    expect(link.status()).toBe(200)
+    const linkId = (await link.json()).data.id as number
+    expect((await request.get(`${base}/items/albums_files/${linkId}`, { headers: headers(staff.token) })).status()).toBe(200)
+    expect((await request.patch(`${base}/items/albums_files/${linkId}`, { headers: headers(staff.token), data: { sort: 2 } })).status()).toBe(200)
+    expect((await request.delete(`${base}/items/albums_files/${linkId}`, { headers: headers(staff.token) })).status()).toBe(204)
+    const deletedAlbum = await request.delete(`${base}/items/albums/${albumId}`, { headers: headers(staff.token) })
+    if (deletedAlbum.status() === 204) albumIds.delete(albumId)
+    expect(deletedAlbum.status()).toBe(204)
+    const deletedFile = await request.delete(`${base}/files/${fileId}`, { headers: headers(staff.token) })
+    if (deletedFile.status() === 204) fileIds.delete(fileId)
+    expect(deletedFile.status()).toBe(204)
+    expect((await request.patch(`${base}/settings`, { headers: headers(staff.token), data: { project_name: 'Access test' } })).status()).toBe(403)
+    const users = await request.get(`${base}/users`, { headers: headers(staff.token) })
+    if (users.status() !== 403) {
+      expect(users.status()).toBe(200)
+      expect((await users.json()).data.map((user: { id: string }) => user.id)).toEqual([staff.id])
+    }
+    expect((await request.patch(`${base}/users/${staff.id}`, { headers: headers(staff.token), data: { role: null } })).status()).toBe(403)
+    const roles = await request.get(`${base}/roles`, { headers: headers(staff.token) })
+    if (roles.status() !== 403) {
+      expect(roles.status()).toBe(200)
+      expect((await roles.json()).data.map((role: { name: string }) => role.name)).toEqual(['Club staff'])
+    }
+    for (const name of ['policies', 'permissions', 'access']) {
+      expect((await request.get(`${base}/${name}`, { headers: headers(staff.token) })).status(), `GET /${name}`).toBe(403)
+    }
+    const writes: [string, string, Record<string, unknown>][] = [
+      ['POST', '/roles', { name: 'Access test' }], ['POST', '/policies', { name: 'Access test' }],
+      ['POST', '/permissions', { collection: 'fixtures', action: 'read', fields: '*' }],
+      ['POST', '/access', { user: staff.id }],
+    ]
+    for (const [method, path, data] of writes) {
+      expect((await request.fetch(`${base}${path}`, { method, headers: headers(staff.token), data })).status(), `${method} ${path}`).toBe(403)
+    }
   } finally { await cleanup(request) }
 })
