@@ -275,6 +275,25 @@ test('on a phone an album of 50 photos loads thumbnails only, as they come near 
   } finally { await cleanup(request) }
 })
 
+test('the gallery and an album page with a long unbroken title and a URL in the description reflow at 320px', async ({ page, request }) => {
+  try {
+    const longTitle = `Gallery${'X'.repeat(200)}${randomBytes(6).toString('hex')}`
+    const description = `Photos: https://example.org/${'a'.repeat(200)}/kabalega-7s-finals-day`
+    const { id } = await newAlbumWithPhotos(request, 1, { title: longTitle, description })
+    await page.setViewportSize({ width: 320, height: 640 })
+    const scrollWidth = () => page.evaluate(() => document.documentElement.scrollWidth)
+
+    await page.goto('/gallery')
+    await expect(page.getByRole('region', { name: 'Albums' }).getByRole('link').filter({ hasText: longTitle })).toBeVisible()
+    expect(await scrollWidth()).toBeLessThanOrEqual(320)
+
+    await page.goto(`/gallery/album?id=${id}`)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(longTitle)
+    await expect(page.getByRole('region', { name: 'Photos' })).toContainText(description)
+    expect(await scrollWidth()).toBeLessThanOrEqual(320)
+  } finally { await cleanup(request) }
+})
+
 for (const reducedMotion of ['no-preference', 'reduce'] as const) {
   test(`the gallery and an album page with content meet WCAG AA with reduced motion ${reducedMotion}`, async ({ page, request }) => {
     try {

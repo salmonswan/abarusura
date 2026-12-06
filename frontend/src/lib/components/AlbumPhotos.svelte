@@ -91,7 +91,10 @@
   }
   p[role="status"]:empty { margin: 0; }
   .meta { font-weight: 700; }
-  .description { max-width: 70ch; }
+  .description {
+    max-width: 70ch;
+    overflow-wrap: anywhere;
+  }
   .photos {
     list-style: none;
     margin: 20px 0 0;
