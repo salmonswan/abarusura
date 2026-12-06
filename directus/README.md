@@ -175,7 +175,16 @@ Starting a new image also runs the Directus core migrations during bootstrap, be
 
 ### Restore or roll back
 
-The factory deploy script rolls back on its own when the health check fails. Use these steps by hand only as the host owner's fallback. Restore the backup and run the previous image against it:
+The factory deploy script rolls back on its own when the health check fails. Use these steps by hand only as the host owner's fallback. Restore the backup and run the previous image against it.
+
+First set `BACKUP` to the dump file from step 1 (in a new shell, name the file in full) and check it. Do not go on if `ls` fails or shows a size of 0: stopping `directus` without a dump to load leaves the site down.
+
+```sh
+BACKUP=/home/phi/abarusura-backups/directus-YYYYMMDD-HHMMSS.sql
+ls -l "$BACKUP"
+```
+
+Then stop `directus` and load the dump:
 
 ```sh
 cd /opt/abarusura/directus
@@ -183,7 +192,7 @@ docker compose -f docker-compose.yml -f docker-compose.server.yml stop directus
 docker compose -f docker-compose.yml -f docker-compose.server.yml exec -T db psql -U directus -d directus -v ON_ERROR_STOP=1 -1 < "$BACKUP"
 ```
 
-Set `BACKUP` to the dump file from step 1. Then put back the previous release files in `/opt/abarusura/directus`, keeping the server `.env`. The old image must run against the old database. Then recreate `directus` and check it:
+Then put back the previous release files in `/opt/abarusura/directus`, keeping the server `.env`. The old image must run against the old database. Then recreate `directus` and check it:
 
 ```sh
 cd /opt/abarusura/directus
