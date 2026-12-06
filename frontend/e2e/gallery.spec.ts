@@ -314,3 +314,282 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     } finally { await cleanup(request) }
   })
 }
+
+// The photo viewer: open, step, swipe, close, and load only the photos it needs.
+
+/** Web copies are photo route requests with no size, so thumbnails are not counted. */
+function webCopyRequests(page: Page): string[] {
+  const log: string[] = []
+  page.on('request', (req) => {
+    const url = new URL(req.url())
+    if (url.pathname.startsWith('/album-photos/') && url.search === '') log.push(req.url())
+  })
+  return log
+}
+
+async function viewerImagesLoaded(page: Page): Promise<boolean> {
+  return page.getByRole('dialog').locator('img').evaluateAll((images) =>
+    images.length > 0 && images.every((image) => (image as HTMLImageElement).complete))
+}
+
+type Point = { x: number, y: number }
+
+/** A real touch swipe through the Chromium DevTools protocol, so the page sees pointerType touch. */
+async function swipe(page: Page, from: Point, to: Point) {
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] })
+  for (let step = 1; step <= 5; step += 1) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{
+      x: from.x + ((to.x - from.x) * step) / 5, y: from.y + ((to.y - from.y) * step) / 5,
+    }] })
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await cdp.detach()
+}
+
+const centre = (page: Page): Point => {
+  const size = page.viewportSize() ?? { width: 390, height: 844 }
+  return { x: size.width / 2, y: size.height / 2 }
+}
+const swipeLeft = (page: Page, distance = 150) => swipe(page, centre(page), { x: centre(page).x - distance, y: centre(page).y })
+const swipeRight = (page: Page, distance = 150) => swipe(page, centre(page), { x: centre(page).x + distance, y: centre(page).y })
+
+test('a photo opens full screen, the arrow keys and buttons move between photos, and Escape returns to the same thumbnail', async ({ page, request }) => {
+  try {
+    const { id, order } = await newAlbumWithPhotos(request, 3)
+    const albumName = await albumTitle(request, id)
+    await page.goto(`/gallery/album?id=${id}`)
+    const region = page.getByRole('region', { name: 'Photos' })
+    const thumbs = region.getByRole('button', { name: /^Photo \d of 3, / })
+    await expect(thumbs).toHaveCount(3)
+    expect(await thumbs.evaluateAll((list) => list.map((button) => button.getAttribute('type')))).toEqual(['button', 'button', 'button'])
+    await expect(page.getByRole('dialog'), 'No viewer before a photo is opened').toHaveCount(0)
+    const scrollBefore = await page.evaluate(() => window.scrollY)
+    const url = page.url()
+
+    await region.getByRole('button', { name: `Photo 2 of 3, ${albumName}`, exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: albumName })
+    await expect(dialog).toBeVisible()
+    await expect(dialog).toHaveJSProperty('open', true)
+    expect(await dialog.evaluate((element) => element.matches(':modal')), 'The viewer is a modal dialog').toBe(true)
+    const box = await dialog.boundingBox()
+    const viewport = page.viewportSize()!
+    expect(box).toEqual({ x: 0, y: 0, width: viewport.width, height: viewport.height })
+
+    const shown = dialog.getByRole('img')
+    await expect(shown).toHaveCount(1)
+    await expect(shown).toHaveAttribute('alt', `Photo 2 of 3, ${albumName}`)
+    await expect(shown).toHaveAttribute('src', `${base}/album-photos/${order[1]}`)
+    await expect(shown).toBeVisible()
+    await expect(dialog).toContainText('Photo 2 of 3')
+    await expect(dialog).toContainText(albumName)
+    const previous = dialog.getByRole('button', { name: 'Previous photo', exact: true })
+    const next = dialog.getByRole('button', { name: 'Next photo', exact: true })
+    await expect(previous).toBeEnabled()
+    await expect(next).toBeEnabled()
+
+    await page.keyboard.press('ArrowRight')
+    await expect(shown).toHaveAttribute('alt', `Photo 3 of 3, ${albumName}`)
+    await expect(shown).toHaveAttribute('src', `${base}/album-photos/${order[2]}`)
+    await expect(dialog).toContainText('Photo 3 of 3')
+    await expect(next, 'No next photo after the last').toBeDisabled()
+    await page.keyboard.press('ArrowRight')
+    await expect(dialog, 'The count never wraps').toContainText('Photo 3 of 3')
+
+    await previous.click()
+    await expect(shown).toHaveAttribute('alt', `Photo 2 of 3, ${albumName}`)
+    await page.keyboard.press('ArrowLeft')
+    await expect(shown).toHaveAttribute('alt', `Photo 1 of 3, ${albumName}`)
+    await expect(previous, 'No previous photo before the first').toBeDisabled()
+    await page.keyboard.press('ArrowLeft')
+    await expect(dialog).toContainText('Photo 1 of 3')
+    await next.click()
+    await next.click()
+    await expect(shown).toHaveAttribute('alt', `Photo 3 of 3, ${albumName}`)
+    await expect(next).toBeDisabled()
+    await expect(dialog.locator(':focus'), 'Focus stays in the viewer when Next turns off').toHaveCount(1)
+
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(region.getByRole('button', { name: `Photo 3 of 3, ${albumName}`, exact: true }), 'Focus returns to the photo last shown').toBeFocused()
+    expect(page.url()).toBe(url)
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore)
+
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog', { name: albumName }).getByRole('img')).toHaveAttribute('alt', `Photo 3 of 3, ${albumName}`)
+    await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).press('Enter')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(region.getByRole('button', { name: `Photo 3 of 3, ${albumName}`, exact: true })).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(region.getByRole('button', { name: `Photo 2 of 3, ${albumName}`, exact: true })).toBeFocused()
+    await page.keyboard.press('Space')
+    await expect(page.getByRole('dialog', { name: albumName }).getByRole('img')).toHaveAttribute('alt', `Photo 2 of 3, ${albumName}`)
+  } finally { await cleanup(request) }
+})
+
+test.describe('on a touch phone', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+
+  test('a tapped photo opens full screen, swipes move between photos without wrapping, and Close returns to the album', async ({ page, request }) => {
+    try {
+      const { id, order } = await newAlbumWithPhotos(request, 3)
+      const albumName = await albumTitle(request, id)
+      await page.goto(`/gallery/album?id=${id}`)
+      const region = page.getByRole('region', { name: 'Photos' })
+      await region.getByRole('button', { name: `Photo 1 of 3, ${albumName}`, exact: true }).tap()
+      const dialog = page.getByRole('dialog', { name: albumName })
+      const shown = dialog.getByRole('img')
+      await expect(shown).toHaveAttribute('alt', `Photo 1 of 3, ${albumName}`)
+      await expect(dialog.getByRole('button', { name: 'Previous photo', exact: true })).toBeDisabled()
+      await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeVisible()
+
+      await swipeRight(page)
+      await page.waitForTimeout(200)
+      await expect(shown, 'No photo before the first').toHaveAttribute('alt', `Photo 1 of 3, ${albumName}`)
+
+      await swipeLeft(page)
+      await expect(shown).toHaveAttribute('alt', `Photo 2 of 3, ${albumName}`)
+      await expect(shown).toHaveAttribute('src', `${base}/album-photos/${order[1]}`)
+      await expect(dialog).toContainText('Photo 2 of 3')
+
+      await swipeLeft(page, 30)
+      await page.waitForTimeout(200)
+      await expect(shown, 'A short move is not a swipe').toHaveAttribute('alt', `Photo 2 of 3, ${albumName}`)
+      const middle = centre(page)
+      await swipe(page, middle, { x: middle.x - 60, y: middle.y + 150 })
+      await page.waitForTimeout(200)
+      await expect(shown, 'A mostly vertical move is not a swipe').toHaveAttribute('alt', `Photo 2 of 3, ${albumName}`)
+
+      await swipeLeft(page)
+      await expect(shown).toHaveAttribute('alt', `Photo 3 of 3, ${albumName}`)
+      await swipeLeft(page)
+      await page.waitForTimeout(200)
+      await expect(shown, 'No photo after the last, and no wrap').toHaveAttribute('alt', `Photo 3 of 3, ${albumName}`)
+      await swipeRight(page)
+      await expect(shown).toHaveAttribute('alt', `Photo 2 of 3, ${albumName}`)
+
+      // Chromium treats a tap during the fling a quick swipe starts as stopping the fling, with no click, as on a real phone.
+      await page.waitForTimeout(1000)
+      const url = page.url()
+      await dialog.getByRole('button', { name: 'Close', exact: true }).tap()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      expect(page.url()).toBe(url)
+      await expect(region.getByRole('button', { name: `Photo 2 of 3, ${albumName}`, exact: true })).toBeFocused()
+      await expect(region.locator('img')).toHaveCount(3)
+    } finally { await cleanup(request) }
+  })
+})
+
+test('on a phone the viewer loads the web copy of the photo shown and its neighbours only', async ({ page, request }) => {
+  test.setTimeout(180_000)
+  try {
+    const { id, order } = await newAlbumWithPhotos(request, 50)
+    const albumName = await albumTitle(request, id)
+    await page.setViewportSize({ width: 390, height: 844 })
+    const webCopies = webCopyRequests(page)
+    await page.goto(`/gallery/album?id=${id}`)
+    const region = page.getByRole('region', { name: 'Photos' })
+    await expect(region.locator('img')).toHaveCount(50)
+    await page.waitForLoadState('networkidle')
+    expect(webCopies, 'No web copies before the viewer opens').toEqual([])
+
+    await region.getByRole('button', { name: `Photo 1 of 50, ${albumName}`, exact: true }).click()
+    await expect.poll(() => viewerImagesLoaded(page)).toBe(true)
+    expect(webCopies.map(photoId).sort()).toEqual([order[0], order[1]].sort())
+
+    await page.keyboard.press('ArrowRight')
+    await expect(page.getByRole('dialog').getByRole('img')).toHaveAttribute('alt', `Photo 2 of 50, ${albumName}`)
+    await expect.poll(() => viewerImagesLoaded(page)).toBe(true)
+    expect(webCopies.map(photoId).sort(), 'A step adds at most one web copy').toEqual([order[0], order[1], order[2]].sort())
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+
+    webCopies.length = 0
+    await region.getByRole('button', { name: `Photo 25 of 50, ${albumName}`, exact: true }).click()
+    await expect.poll(() => viewerImagesLoaded(page)).toBe(true)
+    expect(webCopies.map(photoId).sort(), 'A middle photo loads itself and its two neighbours').toEqual([order[23], order[24], order[25]].sort())
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => viewerImagesLoaded(page)).toBe(true)
+    expect(webCopies.map(photoId).sort()).toEqual([order[23], order[24], order[25], order[26]].sort())
+    await expect(page.getByRole('dialog').locator('img')).toHaveCount(3)
+  } finally { await cleanup(request) }
+})
+
+test('the open viewer reflows at 320px with a long unbroken title, keeps focus inside and visible', async ({ page, request }) => {
+  try {
+    const longTitle = `Viewer${'X'.repeat(200)}${randomBytes(6).toString('hex')}`
+    const { id } = await newAlbumWithPhotos(request, 2, { title: longTitle })
+    await page.setViewportSize({ width: 320, height: 640 })
+    await page.goto(`/gallery/album?id=${id}`)
+    await page.getByRole('region', { name: 'Photos' }).getByRole('button', { name: `Photo 1 of 2, ${longTitle}`, exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: longTitle })
+    await expect(dialog.getByRole('img')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+
+    for (const name of ['Close', 'Previous photo', 'Next photo']) {
+      const control = await dialog.getByRole('button', { name, exact: true }).boundingBox()
+      expect(control!.width, name).toBeGreaterThanOrEqual(44)
+      expect(control!.height, name).toBeGreaterThanOrEqual(44)
+      expect(control!.x, name).toBeGreaterThanOrEqual(0)
+      expect(control!.x + control!.width, name).toBeLessThanOrEqual(320)
+    }
+
+    for (const key of ['Tab', 'Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
+      await page.keyboard.press(key)
+      const focus = await page.evaluate(() => {
+        const focused = document.activeElement!
+        const box = focused.getBoundingClientRect()
+        const style = getComputedStyle(focused)
+        return {
+          inside: document.querySelector('dialog')!.contains(focused),
+          outline: style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2,
+          onScreen: box.top >= 0 && box.bottom <= window.innerHeight && box.left >= 0 && box.right <= window.innerWidth,
+        }
+      })
+      expect(focus, key).toEqual({ inside: true, outline: true, onScreen: true })
+    }
+  } finally { await cleanup(request) }
+})
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`the open photo viewer meets WCAG AA with reduced motion ${reducedMotion}`, async ({ page, request }) => {
+    try {
+      const { id } = await newAlbumWithPhotos(request, 3)
+      const albumName = await albumTitle(request, id)
+      await page.emulateMedia({ reducedMotion })
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.goto(`/gallery/album?id=${id}`)
+      await page.getByRole('region', { name: 'Photos' }).getByRole('button', { name: `Photo 2 of 3, ${albumName}`, exact: true }).click()
+      const dialog = page.getByRole('dialog', { name: albumName })
+      await expect.poll(() => viewerImagesLoaded(page)).toBe(true)
+      const violations = (await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze()).violations
+      expect(violations).toEqual([])
+
+      await page.keyboard.press('ArrowRight')
+      const shown = dialog.getByRole('img')
+      await expect(shown).toHaveAttribute('alt', `Photo 3 of 3, ${albumName}`)
+      if (reducedMotion === 'reduce') {
+        const motion = await shown.evaluate((image) => {
+          const style = getComputedStyle(image)
+          return { animation: style.animationName, transition: style.transitionDuration, running: image.getAnimations().length }
+        })
+        expect(motion, 'The photo changes with no slide or fade').toEqual({ animation: 'none', transition: '0s', running: 0 })
+      }
+      await expect(shown).toHaveCSS('opacity', '1')
+    } finally { await cleanup(request) }
+  })
+}
+
+test.describe('with scripts off, the album page', () => {
+  test.use({ javaScriptEnabled: false })
+
+  test('has no viewer markup', async ({ page }) => {
+    await page.goto('/gallery/album?id=1')
+    await expect(page.getByRole('region', { name: 'Photos' }).locator('noscript p')).toHaveText('Turn on JavaScript to see the photos.')
+    await expect(page.locator('dialog')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Photo / })).toHaveCount(0)
+  })
+})
