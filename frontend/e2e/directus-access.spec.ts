@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import { png } from './support/png'
@@ -243,6 +243,42 @@ test('public cannot write', async ({ request }) => {
     expect(unchanged.status()).toBe(200)
     expect((await unchanged.json()).data).toEqual(row)
   } finally { await cleanup(request) }
+})
+
+test('marketplace install and reinstall are refused for visitors and staff', async ({ request }) => {
+  async function installedExtensions() {
+    const response = await request.get(`${base}/extensions`, { headers: headers(admin) })
+    expect(response.status()).toBe(200)
+    const { data } = await response.json()
+    expect(Array.isArray(data)).toBe(true)
+    return data
+  }
+
+  try {
+    const { token } = await staffToken(request)
+    const before = await installedExtensions()
+    // Send both required install fields so a missing field cannot cause a false 403.
+    // Use generated identifiers so the test never requests a real marketplace package.
+    const extension = randomUUID()
+    const operations = [
+      { action: 'install', data: { extension, version: randomUUID() } },
+      { action: 'reinstall', data: { extension } },
+    ]
+    for (const [role, accessToken] of [['visitor', ''], ['Club staff', token]]) {
+      for (const { action, data } of operations) {
+        const response = await request.post(`${base}/extensions/registry/${action}`, {
+          headers: headers(accessToken), data, maxRedirects: 0,
+        })
+        expect.soft(response.status(), `${role} must be refused marketplace ${action}`).toBe(403)
+      }
+    }
+    expect(await installedExtensions()).toEqual(before)
+  } finally { await cleanup(request) }
+})
+
+test('websocket route returns 404 over HTTP', async ({ request }) => {
+  const response = await request.get(`${base}/websocket`, { maxRedirects: 0 })
+  expect(response.status()).toBe(404)
 })
 
 test('public cannot read users', async ({ request }) => {
