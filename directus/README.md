@@ -22,18 +22,18 @@ The target is a shared Ubuntu host with host nginx and certbot. Directus lives a
 
 ### Deployments
 
-Deployments go through the factory. Nobody copies files from a laptop. The factory connects to the host as a dedicated deploy user and runs one fixed script there. The script:
+Routine Directus deployments go through the factory. The factory connects to the host as a dedicated deploy user and runs one fixed script there. The script:
 
 1. backs up the database and the uploads,
 2. swaps in the new release,
 3. checks health (`/server/ping` must return `pong`),
 4. rolls back to the previous release and backup if the health check fails.
 
-The manual steps in this README are a fallback for the host owner, not the normal way to deploy.
+The manual steps in this README are a fallback, not the normal way to deploy. The host owner may run them or explicitly approve an operator to run them as part of the [production cutover](../docs/production-cutover.md#production-approval-gate).
 
 ### Safety rules
 
-- Never touch nginx: no edits, no replacements, no restarts.
+- Routine deploys do not touch nginx. An explicitly approved production cutover may change only the dedicated production virtual hosts under the [cutover runbook](../docs/production-cutover.md). Validate before reloading and never restart shared nginx.
 - Never touch the server `.env`: do not overwrite, copy over, print or regenerate it, and never run `make-env.sh` there.
 - Never run `docker compose down -v`: it deletes the database and uploads volumes.
 
@@ -64,7 +64,7 @@ Expect `pong`. Port 8065 is free on the target host. Leave `DIRECTUS_PORT` unset
 
 ### Host nginx and TLS
 
-The host owner did this setup once and it is done. Deploys and maintainers never touch nginx (see the safety rules above). The steps stay here for reference.
+The host owner did this setup once for the CMS. Do not repeat it during deploys; the steps stay here for reference.
 
 Point the CMS DNS record at the host. Add a dedicated site file, not a replacement for the shared nginx configuration. Before the certificate exists, use an HTTP-only server for this name with the ACME location below. Create `/home/phi/abarusura/acme` and allow nginx to traverse and read it. Validate and reload nginx, then obtain the certificate without restarting it:
 
@@ -112,7 +112,7 @@ Run `sudo nginx -t && sudo systemctl reload nginx` after installing it. Never re
 
 ## Upgrade
 
-The factory deploy script does these steps on every deploy. Run them by hand only as the host owner's fallback. Do the steps below in order. Compose commands need the server `.env` in place, because the Compose files interpolate `DB_PASSWORD`. Never print its values.
+The factory deploy script does these steps on every deploy. Run them by hand only as an owner-approved fallback. Do the steps below in order. Compose commands need the server `.env` in place, because the Compose files interpolate `DB_PASSWORD`. Never print its values.
 
 ### 1. Back up
 
@@ -175,7 +175,7 @@ Starting a new image also runs the Directus core migrations during bootstrap, be
 
 ### Restore or roll back
 
-The factory deploy script rolls back on its own when the health check fails. Use these steps by hand only as the host owner's fallback. Restore the backup and run the previous image against it.
+The factory deploy script rolls back on its own when the health check fails. Use these steps by hand only as an owner-approved fallback. Restore the backup and run the previous image against it.
 
 First set `BACKUP` to the dump file from step 1 (in a new shell, name the file in full) and check it. Do not go on if `ls` fails or shows a size of 0: stopping `directus` without a dump to load leaves the site down.
 
