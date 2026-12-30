@@ -1,6 +1,6 @@
 # Production cutover
 
-The host owner handles DNS, nginx, TLS and deployment. Club staff publish albums in Directus. Preview and production have separate static releases but use the same CMS. **Publishing in Directus is not a preview-only action:** both sites show the same published content, without a site rebuild.
+This runbook covers the full cutover from staging to the public domain, including the manual fallback when the factory is unavailable. Agents may run the [staging-only static release](staging-release.md) through an owner-approved procedure. For production, follow the separate approval gate below. Preview and production use the same CMS: publishing an album makes it live on both sites without a rebuild.
 
 | Address | What it serves |
 | --- | --- |
@@ -9,13 +9,31 @@ The host owner handles DNS, nginx, TLS and deployment. Club staff publish albums
 | `https://abarusura-preview.fikia.app` | The preview build from `/var/www/abarusura-preview`, with `X-Robots-Tag: noindex, nofollow` |
 | `https://abarusura-cms.fikia.app` | The existing Directus admin, APIs and album images |
 
-## Host owner checklist
+## 1. Prepare and verify staging
 
-1. Confirm the Fikia host's public addresses and save the current web DNS records for both names. Change only the web records: point the apex to the host and `www` to the apex. Publish an AAAA record only if the host serves this site over IPv6. Leave mail and other records alone.
-2. Add a dedicated nginx site for the two public names and obtain a certificate covering both through the host's existing certbot renewal setup. Redirect HTTP to HTTPS. Keep preview and CMS virtual hosts unchanged. Reuse the preview's static-route and 404 handling so extensionless paths like `/gallery/album` resolve and missing paths still return HTTP 404. Keep `noindex` on preview only. Follow the [server safety rules](../directus/README.md#safety-rules); do not restart shared nginx or alter the CMS secrets or volumes.
-3. Roll out the updated Directus origin allowlist through the normal factory deployment and confirm CMS health. Build with `VITE_DIRECTUS_URL=https://abarusura-cms.fikia.app`. Have the factory owner provision a separate, explicit production promotion step: verify the build on preview, then promote that same artifact to the production directory. A routine preview deploy must not replace it. Keep the previous known-good production build available for rollback.
-4. Before announcing the domain, check HTTPS on both names and confirm `/gallery/album?id=…` redirects from `www` without losing its query. On the apex, check `/`, `/fixtures`, `/gallery`, a published album link and a missing page. Confirm fixtures and thumbnails load in a signed-out browser, the page's `og:url` uses the apex, and the apex does not return `noindex`. Check that preview still works and still returns its noindex header.
-5. Check CORS on `https://abarusura-cms.fikia.app/items/albums?limit=1` and `/items/fixtures?limit=1`: each approved site origin should get its own `Access-Control-Allow-Origin` header. A request with `Origin: https://example.org` should not get that header. Keep the existing Content-Security-Policy allowances for CMS requests, images and the on-demand YouTube player.
+1. Record the release commit from `main`, the static build archive checksum, the current release locations and the current web DNS records. Confirm the intended Fikia host addresses with the host owner.
+2. Deploy and verify the build using the [staging release procedure](staging-release.md). Require working routes, the production `og:url`, and the staging `noindex` header. Keep this exact verified archive for promotion; do not rebuild it.
+
+## Production approval gate
+
+Before any production change, the owner must explicitly approve the release commit and planned changes to shared Directus, production files, DNS, nginx and TLS. Record the archive checksum, allowed commands and target paths, exact DNS changes, backup locations, and rollback steps with that approval. Use only the authorized host and DNS access; if either is unavailable, stop before making partial production changes. Approving this runbook or merging the policy is not approval for a particular cutover.
+
+## 2. Update the shared CMS
+
+1. Back up the database and uploads and retain the previous server configuration. Deploy the merged Directus origin allowlist through the factory if available. Otherwise, follow the approved [manual Directus upgrade](../directus/README.md#upgrade). Preserve the server environment file, volumes and existing published content.
+2. Confirm `/server/ping` returns `pong`. Send requests to `https://abarusura-cms.fikia.app/items/albums?limit=1` and `/items/fixtures?limit=1` with each allowed `Origin`: `https://abarusura-preview.fikia.app` and `https://abarusurarugby.org`. Both endpoints must echo the requested allowed origin in `Access-Control-Allow-Origin`. Neither `https://www.abarusurarugby.org` nor `https://example.org` should get that header. Stop here if any check fails; DNS need not change for these checks.
+
+## 3. Promote the site and switch DNS
+
+1. Verify the archive checksum again and install that same artifact as a distinct production release under `/var/www/abarusura-production`. Preserve the previous production release, if any. A later staging deployment must not overwrite production files.
+2. Prepare dedicated nginx virtual hosts for the two public names without changing preview or CMS. Reuse the preview's static route and 404 handling so extensionless paths work and missing paths return `404`. Keep `noindex` on preview only. Preserve the Content Security Policy allowances for CMS requests and images, and for the on-demand YouTube player. Follow the [server safety rules](../directus/README.md#safety-rules); validate nginx before each authorized reload and do not restart it.
+3. In Porkbun, replace the parking web records: point the apex A record to the confirmed Fikia IPv4 address and `www` via CNAME to `abarusurarugby.org`. Publish an AAAA record only if the site is served over IPv6. Leave mail and verification records alone. Obtain and verify a certificate covering both public names through the host's existing certbot renewal setup. If using HTTP validation, serve the challenge before enabling the HTTPS redirect. Redirect HTTP to HTTPS and `www` to the apex, preserving the path and query string.
+
+## 4. Verify before announcing
+
+- Check HTTPS on both names. Confirm that `https://www.abarusurarugby.org/gallery/album?id=1` redirects to the apex with the path and query intact.
+- On the apex, check `/`, `/fixtures`, `/gallery`, a published album link and a missing page. Verify the apex has no `noindex` header and that `og:url` uses `https://abarusurarugby.org`.
+- In a signed-out browser, check fixtures and album thumbnails on a phone-sized view. Confirm staging still works and retains its `noindex` header. If there is no published album yet, follow the first-album steps before declaring the gallery verified.
 
 ## First album
 
@@ -25,4 +43,4 @@ The host owner handles DNS, nginx, TLS and deployment. Club staff publish albums
 
 ## Rollback
 
-If HTTPS, routing or CMS requests fail, stop promotion. Restore the previous static production release without touching the CMS data. For a first cutover with no prior release, restore the saved web DNS records and remove the new site from service. Confirm that preview still serves fixtures and the gallery, and that the CMS health endpoint returns `pong`. If the CMS deployment itself fails its health check, use the existing factory rollback.
+If HTTPS, routing or CMS requests fail, stop the cutover and do not announce the domain. Restore the previous static production release without touching CMS data. On a first cutover with no previous release, restore the saved web DNS records and take the new public site out of service; DNS caches may retain the old answer until its TTL expires. If the CMS change caused the failure, use the factory rollback or the [approved manual restore procedure](../directus/README.md#restore-or-roll-back), as appropriate. Verify that staging still serves fixtures and the gallery and that the CMS returns `pong`.

@@ -59,5 +59,5 @@ All app commands run in `frontend/`. Use Node 24 (`frontend/.nvmrc`; `nvm use`).
 - Do not commit photos (`frontend/static/images/*.jpg`). They stay off GitHub until the club confirms consent for each one. Photos may show children.
 - Do not commit `directus/.env`. Do not print or read its values or the `pass` entries.
 - Do not run `make-env.sh` on a server, and do not use `docker compose down -v` there.
-- Agents may deploy to staging through a documented, owner-approved release procedure. Verify the release commit, retain the previous release for rollback, and run staging smoke checks after deployment. Production promotion, DNS changes, and shared nginx changes remain host-owner actions.
+- Agents may deploy to staging and carry out the production cutover through a documented, owner-approved release procedure. A production cutover requires explicit owner approval of the release commit and planned changes to shared Directus, production files, DNS, nginx, and TLS. Verify staging before promotion, retain the previous release and required backups, and run smoke checks after the cutover. Do not expose server secrets, delete volumes, or restart shared nginx; validate its configuration before any reload.
 - Do not add Directus collections or fields by hand in the admin. Applying the snapshot deletes them.
