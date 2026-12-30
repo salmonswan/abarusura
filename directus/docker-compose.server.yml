@@ -9,8 +9,9 @@ services:
     environment:
       PUBLIC_URL: https://abarusura-cms.fikia.app
       CORS_ENABLED: "true"
-      # Force an array: a plain single-origin string emits a header for every origin.
-      CORS_ORIGIN: array:https://abarusura-preview.fikia.app
+      # Keep this an array so Directus checks the request origin.
+      CORS_ORIGIN:
+        array:https://abarusura-preview.fikia.app,https://abarusurarugby.org
       CORS_METHODS: GET
       RATE_LIMITER_ENABLED: "true"
       RATE_LIMITER_STORE: memory

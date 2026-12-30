@@ -3,7 +3,7 @@
 export type PageMeta = { title: string; description: string }
 
 /** The public origin of the site, used for absolute page URLs in link previews. */
-export const SITE_ORIGIN = 'https://abarusura-preview.fikia.app'
+export const SITE_ORIGIN = 'https://abarusurarugby.org'
 
 /** Title and description of every page, keyed by path. A test checks it matches src/routes. */
 export const pageMeta: Record<string, PageMeta> = {
