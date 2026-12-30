@@ -58,5 +58,6 @@ All app commands run in `frontend/`. Use Node 24 (`frontend/.nvmrc`; `nvm use`).
 - Keep `docs/standards.md` consistent with `docs/standards.yml` when either changes.
 - Do not commit photos (`frontend/static/images/*.jpg`). They stay off GitHub until the club confirms consent for each one. Photos may show children.
 - Do not commit `directus/.env`. Do not print or read its values or the `pass` entries.
-- Do not run `make-env.sh` on a server, and do not use `docker compose down -v` there. Agents do not deploy.
+- Do not run `make-env.sh` on a server, and do not use `docker compose down -v` there.
+- Agents may deploy to staging through a documented, owner-approved release procedure. Verify the release commit, retain the previous release for rollback, and run staging smoke checks after deployment. Production promotion, DNS changes, and shared nginx changes remain host-owner actions.
 - Do not add Directus collections or fields by hand in the admin. Applying the snapshot deletes them.
