@@ -13,7 +13,7 @@ docker compose up -d
 
 ## Server
 
-The target is a shared Ubuntu host with host nginx and certbot. Directus lives at `https://abarusura-cms.fikia.app`; the static preview lives at `https://abarusura-preview.fikia.app`. Follow the safety rules below.
+The target is a shared Ubuntu host with host nginx and certbot. Directus lives at `https://abarusura-cms.fikia.app`; the static preview lives at `https://abarusura-preview.fikia.app`. The production frontend at `https://abarusurarugby.org` is a separate site on the same host; see the [owner cutover checklist](../docs/production-cutover.md). Follow the safety rules below.
 
 ### Where things live
 
@@ -261,19 +261,17 @@ The snapshot currently exposes only `id, status, kickoff, team, opponent, title,
 
 On published albums Public also reads `id, status, title, kind, date, description, highlights, photos` from `albums` and `id, albums_id, directus_files_id, sort` from `albums_files`. A file id alone gives Public nothing but the resized photo on the gated route; the file record (name, size, EXIF metadata, uploader) stays staff-only. Albums have no relation to fixtures or users, because nested reads of related collections skip the hooks' publish filter. Keep it that way, or add a test that a nested read cannot reach drafts.
 
-## The preview site
+## Frontend builds
 
-Build the static preview with `VITE_DIRECTUS_URL=https://abarusura-cms.fikia.app`, for example from `frontend/`:
+Build the static site for preview and production with the same CMS URL, for example from `frontend/`:
 
 ```sh
 VITE_DIRECTUS_URL=https://abarusura-cms.fikia.app npm run build
 ```
 
-Without it, the build defaults to localhost and visitors see the fixture error state. A Content-Security-Policy on the preview host must include `https://abarusura-cms.fikia.app` in `connect-src` alongside its existing sources. It must also allow `frame-src https://www.youtube-nocookie.com`, or album highlights will not play.
+Without it, the build defaults to localhost and visitors see the fixture error state. Production and preview must allow `https://abarusura-cms.fikia.app` in `connect-src` and `img-src` alongside their existing Content-Security-Policy sources. They must also allow `frame-src https://www.youtube-nocookie.com`, or album highlights will not play.
 
-The override uses `CORS_ORIGIN: array:https://abarusura-preview.fikia.app` to force a one-element allowlist. In Directus 12.7.0 (checked), a plain single-origin string emits that origin's header for every request; the array form omits the header for other origins.
-
-CORS permits only `https://abarusura-preview.fikia.app`. The site uses plain anonymous GET requests, so no SEARCH method or preflight is needed. `CORS_METHODS: GET` advertises GET for any OPTIONS preflight; OPTIONS is handled by the CORS middleware and need not be listed as an allowed request method. Same-origin CMS admin writes are unaffected. CORS is a browser rule, not authorization: other clients can still read published fixtures without an Origin header.
+The server override uses an explicit `array:` allowlist for `https://abarusura-preview.fikia.app` and `https://abarusurarugby.org`. The `www` host redirects to the apex and does not need CORS access. The site uses plain anonymous GET requests, so no SEARCH method or preflight is needed. `CORS_METHODS: GET` advertises GET for any OPTIONS preflight; OPTIONS is handled by the CORS middleware and need not be listed as an allowed request method. Same-origin CMS admin writes are unaffected. CORS is a browser rule, not authorization: other clients can still read published fixtures without an Origin header.
 
 ## Security advisories
 

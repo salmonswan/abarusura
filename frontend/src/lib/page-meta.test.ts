@@ -237,6 +237,11 @@ describe('pageMeta', () => {
 })
 
 describe('pageUrl', () => {
+  it('uses the production domain for public links', () => {
+    expect(pageUrl('/')).toBe('https://abarusurarugby.org/')
+    expect(pageUrl('/gallery/album')).toBe('https://abarusurarugby.org/gallery/album')
+  })
+
   it('uses an https origin with no trailing slash', () => {
     expect(SITE_ORIGIN).toMatch(/^https:\/\/[^/]+$/)
   })
