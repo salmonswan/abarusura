@@ -12,12 +12,12 @@
 
 <style>
   .page-header {
-    padding: 54px clamp(16px, 4vw, 40px) 42px;
+    padding: var(--space-6) var(--page-gutter) var(--space-5);
     background: linear-gradient(135deg, var(--navy), var(--navy2));
   }
 
   .kicker {
-    margin: 0 0 12px;
+    margin: 0 0 var(--space-1);
   }
 
   h1 {

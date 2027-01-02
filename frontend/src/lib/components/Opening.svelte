@@ -110,7 +110,7 @@
     isolation: isolate;
     overflow: hidden;
     min-height: 520px;
-    padding: 64px clamp(24px, 4vw, 40px);
+    padding: var(--space-8) var(--page-gutter);
     background-color: var(--navy);
   }
 
@@ -146,13 +146,13 @@
   .motion-controls {
     display: flex;
     align-items: center;
-    gap: 16px;
-    margin-top: 32px;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
   }
 
   .progress {
     display: flex;
-    gap: 8px;
+    gap: var(--space-1);
     width: min(240px, 60%);
   }
 
@@ -186,8 +186,8 @@
 
   .toggle {
     position: absolute;
-    right: 16px;
-    bottom: 16px;
+    right: var(--space-2);
+    bottom: var(--space-2);
     display: grid;
     place-items: center;
     width: 40px;
@@ -245,7 +245,7 @@
 
   h1 {
     max-width: 10ch;
-    margin: 14px 0 18px;
+    margin: var(--space-2) 0;
     font-size: clamp(2.5rem, 7.5vw, 4.5rem);
     line-height: 1.05;
   }
@@ -258,8 +258,8 @@
   .actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px;
-    margin-top: 22px;
+    gap: var(--space-1) var(--space-2);
+    margin-top: var(--space-3);
   }
 
   @media (max-width: 959px) {

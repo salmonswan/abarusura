@@ -155,24 +155,24 @@
     border: 0;
   }
   .panels { display: grid; }
-  .panels > * { padding: 22px 26px; min-width: 0; }
+  .panels > * { padding: var(--space-3); min-width: 0; }
   .status { grid-column: 1 / -1; margin: 0; }
   .status.inactive { padding: 0; }
   .status p:empty { margin: 0; }
   .status p { margin-top: 0; }
   .tag { font-size: 12px; font-weight: 700; letter-spacing: .16em; }
   .next { position: relative; background: var(--red); color: white; }
-  .next-tag { padding-right: 40px; min-height: 24px; }
-  .vs { font-size: 30px; margin: 6px 0; overflow-wrap: anywhere; }
-  .count { display: flex; gap: 14px; margin-top: 8px; }
+  .next-tag { padding-right: var(--space-5); min-height: 24px; }
+  .vs { font-size: 30px; margin: var(--space-1) 0; overflow-wrap: anywhere; }
+  .count { display: flex; gap: var(--space-2); margin-top: var(--space-1); }
   .count div { text-align: center; }
   .count b { display: block; font-size: 30px; font-family: 'Oswald', Impact, sans-serif; font-variant-numeric: tabular-nums; }
   .count small { font-size: 11px; letter-spacing: .1em; }
-  .venue { margin: 12px 0 0; overflow-wrap: anywhere; }
+  .venue { margin: var(--space-2) 0 0; overflow-wrap: anywhere; }
   .countdown-control {
     position: absolute;
-    top: 12px;
-    right: 12px;
+    top: var(--space-1);
+    right: var(--space-1);
     width: 40px;
     height: 40px;
     border: 0;

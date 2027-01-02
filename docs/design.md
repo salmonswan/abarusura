@@ -31,6 +31,11 @@ Result pills: won `#e6f4ea` on `#1e6b35`, lost `#fde8e8` on `#a3171a`, upcoming 
 
 Oswald 500 and 700 are served from the site, from `frontend/static/fonts/`, with the licence `OFL.txt` next to the files. Pages make no request to Google Fonts. The prototype links Google Fonts; the site does not.
 
+## Spacing
+- Use an 8px base for layout spacing across the site. Share a scale of 8, 16, 24, 32, 40, 48, 64, 80 and 96px in the global stylesheet rather than choosing gaps and insets per page. Use 4px only for tightly related details such as a label and its value.
+- Start with 16px page gutters on phones, 24px at tablet widths and 40px on desktop. Let section spacing grow with the viewport, not at the expense of readable content width or reflow at 320px.
+- The grid governs spacing, not font metrics, borders, focus outlines, image ratios, the 12px stripe or measured header offsets. Keep touch targets large and keyboard focus clear below the sticky header. These spacing rules take precedence over older values in the prototype.
+
 ## The stripe
 A 12px band of diagonal red and navy stripes, `repeating-linear-gradient(135deg, red 0 10px, navy 10px 20px)`. It sits under the header and stays still during page transitions.
 
@@ -54,6 +59,7 @@ A 12px band of diagonal red and navy stripes, `repeating-linear-gradient(135deg,
   - Dimmed steps change colour, not opacity, and still meet 4.5:1. With reduced motion nothing fades or counts: the count shows 8, the ball and the picture still follow the step.
   - With scripts off every step is fully readable, the count shows 8 and the first stage picture shows. Only the current stage picture is exposed to screen readers. On small screens each step has its own picture above its text.
   - The red end band has the kicker "TRY LINE", the heading "Run with the warriors" and a white "Come to training" button linking to `/fixtures`.
+- **Album photo theatre:** keep the thumbnail grid for scanning. A **View in theatre** button opens the first photo, and a thumbnail opens its own photo. The viewer uses a dark navy stage, shows the whole image without cropping, and keeps Close, Previous, Next and the photo count visible. A compact, horizontally scrollable filmstrip highlights the current photo and lets visitors jump without stepping through the whole album. Load small filmstrip thumbnails near the viewport and only the current photo and its immediate neighbours at web size. Keep swipe, keyboard navigation, Escape and focus restoration; do not autoplay. On very short screens, make the filmstrip collapsible so it cannot squeeze out the photo or controls.
 - **Album highlights:** YouTube highlights sit under an h2 "Highlights" after the album description. Each is a 16:9 navy box with a red play disc and its name in white, and a navy focus outline on white like the photo thumbnails, with a "Watch on YouTube" link under it. Nothing loads from YouTube until a visitor presses play; then the box becomes the www.youtube-nocookie.com player in place. Nothing animates.
 - Every inner page uses the same header, stripe and footer.
 

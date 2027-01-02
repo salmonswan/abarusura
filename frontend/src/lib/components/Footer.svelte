@@ -6,7 +6,7 @@
 
 <style>
   footer {
-    padding: 26px clamp(16px, 4vw, 40px);
+    padding: var(--space-3) var(--page-gutter);
     color: var(--mist);
     font-size: 13px;
     line-height: 1.6;

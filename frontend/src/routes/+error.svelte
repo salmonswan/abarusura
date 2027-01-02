@@ -18,11 +18,11 @@
 
 <style>
   .error-body {
-    padding: 42px clamp(16px, 4vw, 40px) 64px;
+    padding: var(--space-5) var(--page-gutter) var(--space-8);
   }
 
   p {
-    margin: 0 0 24px;
+    margin: 0 0 var(--space-3);
     max-width: 60ch;
   }
 </style>

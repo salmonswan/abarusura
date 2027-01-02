@@ -103,11 +103,12 @@
   }
   .tabs {
     display: flex;
-    gap: 8px;
-    padding: 16px clamp(16px, 4vw, 40px) 0;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--page-gutter) 0;
   }
   .tabs button {
-    padding: 12px 18px;
+    min-height: 44px;
+    padding: var(--space-1) var(--space-2);
     font: inherit;
     font-weight: 700;
     font-size: 14px;
@@ -128,7 +129,7 @@
   .list {
     background: var(--white);
     color: var(--navy);
-    padding: 18px clamp(16px, 4vw, 40px) 40px;
+    padding: var(--space-2) var(--page-gutter) var(--space-5);
     min-height: 420px;
   }
   .list p[role="status"]:empty { margin: 0; }
@@ -144,16 +145,16 @@
     color: var(--red-text);
     background: var(--navy);
     display: table;
-    padding: 4px 8px;
-    margin: 18px 0 8px;
+    padding: var(--space-half) var(--space-1);
+    margin: var(--space-2) 0 var(--space-1);
   }
   ul { list-style: none; margin: 0; padding: 0; }
   .row {
     display: grid;
     grid-template-columns: 110px minmax(0, 1fr) 130px 110px;
     align-items: center;
-    gap: 14px;
-    padding: 14px 10px;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-1);
     border-bottom: 1px solid #e6e8f0;
     border-radius: 6px;
     overflow-wrap: anywhere;
@@ -165,7 +166,7 @@
   .pill {
     font-size: 12px;
     font-weight: 700;
-    padding: 5px 10px;
+    padding: var(--space-half) var(--space-1);
     border-radius: 99px;
     text-align: center;
     color: var(--navy);
@@ -180,9 +181,9 @@
     .pill { justify-self: start; }
   }
   @media (max-width: 599px) {
-    .tabs { gap: 4px; }
-    .tabs button { padding: 12px 10px; }
-    .row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .tabs { gap: var(--space-half); }
+    .tabs button { padding-inline: var(--space-1); }
+    .row { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
     .pill { justify-self: start; }
   }
 </style>

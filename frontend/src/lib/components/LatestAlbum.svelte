@@ -38,10 +38,10 @@
 
 <style>
   .latest-album {
-    padding: 8px clamp(16px, 4vw, 40px) 32px;
+    padding: var(--space-1) var(--page-gutter) var(--space-4);
   }
   h2 {
-    margin: 0 0 14px;
+    margin: 0 0 var(--space-2);
     color: var(--white);
     font-size: 28px;
   }
@@ -49,9 +49,9 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 16px 24px;
+    gap: var(--space-2) var(--space-3);
     max-width: 760px;
-    padding: 16px;
+    padding: var(--space-2);
     background: var(--white);
     color: var(--navy);
     border-radius: 6px;
@@ -80,7 +80,7 @@
     display: flex;
     flex: 1 1 200px;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--space-1);
     min-width: 0;
   }
   .title {
