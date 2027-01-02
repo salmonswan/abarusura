@@ -26,7 +26,7 @@
 
   a {
     display: block;
-    padding: 26px;
+    padding: var(--space-3);
     background: var(--navy);
   }
 
@@ -39,7 +39,7 @@
   }
 
   h2 {
-    margin: 0 0 8px;
+    margin: 0 0 var(--space-1);
     color: var(--red);
     font-size: 24px;
   }
@@ -52,7 +52,7 @@
 
   .go {
     display: block;
-    margin-top: 16px;
+    margin-top: var(--space-2);
     font-size: 14px;
     font-weight: 700;
   }

@@ -328,7 +328,7 @@ function webCopyRequests(page: Page): string[] {
 }
 
 async function viewerImagesLoaded(page: Page): Promise<boolean> {
-  return page.getByRole('dialog').locator('img').evaluateAll((images) =>
+  return page.getByRole('dialog').locator('.stage img').evaluateAll((images) =>
     images.length > 0 && images.every((image) => (image as HTMLImageElement).complete))
 }
 
@@ -353,6 +353,111 @@ const centre = (page: Page): Point => {
 }
 const swipeLeft = (page: Page, distance = 150) => swipe(page, centre(page), { x: centre(page).x - distance, y: centre(page).y })
 const swipeRight = (page: Page, distance = 150) => swipe(page, centre(page), { x: centre(page).x + distance, y: centre(page).y })
+
+test('theatre opens from the album and jumps to a distant photo from the filmstrip', async ({ page, request }) => {
+  try {
+    const { id, order } = await newAlbumWithPhotos(request, 12)
+    const name = await albumTitle(request, id)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto(`/gallery/album?id=${id}`)
+    const region = page.getByRole('region', { name: 'Photos' })
+    const open = region.getByRole('button', { name: 'View in theatre', exact: true })
+    await expect(open).toBeVisible()
+    const address = page.url()
+    const scroll = await page.evaluate(() => window.scrollY)
+    const copies = webCopyRequests(page)
+    await open.click()
+    const dialog = page.getByRole('dialog', { name })
+    const strip = dialog.getByRole('group', { name: 'Filmstrip' })
+    const jump = (n: number) => strip.getByRole('button', { name: `Jump to photo ${n} of 12`, exact: true })
+    await expect(jump(1)).toHaveAttribute('aria-current', 'true')
+    await expect(strip.locator('button[tabindex="0"]')).toHaveCount(1)
+    await expect(jump(9).locator('img')).toHaveAttribute('loading', 'lazy')
+    await expect(jump(9).locator('img')).toHaveAttribute('src', `${base}/album-photos/${order[8]}?size=thumb`)
+    await expect(dialog.getByRole('img')).toHaveAttribute('alt', `Photo 1 of 12, ${name}`)
+    await expect.poll(() => viewerImagesLoaded(page)).toBe(true)
+    expect(copies.map(photoId).sort()).toEqual([order[0], order[1]].sort())
+
+    await jump(9).click()
+    await expect(dialog.getByRole('img')).toHaveAttribute('alt', `Photo 9 of 12, ${name}`)
+    await expect(jump(9)).toHaveAttribute('aria-current', 'true')
+    await expect.poll(() => viewerImagesLoaded(page)).toBe(true)
+    expect(copies.map(photoId).sort()).toEqual([order[0], order[1], order[7], order[8], order[9]].sort())
+    const expectFrameVisible = async (frame: ReturnType<typeof jump>) => {
+      const rail = (await strip.boundingBox())!
+      const item = (await frame.boundingBox())!
+      expect(item.x).toBeGreaterThanOrEqual(rail.x - 1)
+      expect(item.x + item.width).toBeLessThanOrEqual(rail.x + rail.width + 1)
+    }
+    await page.keyboard.press('End')
+    await expect(jump(12)).toBeFocused()
+    await expect(jump(12)).toHaveAttribute('aria-current', 'true')
+    await expectFrameVisible(jump(12))
+    await page.keyboard.press('ArrowLeft')
+    await expect(jump(11)).toBeFocused()
+    await expect(dialog.getByRole('img')).toHaveAttribute('alt', `Photo 11 of 12, ${name}`)
+    await page.keyboard.press('Home')
+    await expect(jump(1)).toBeFocused()
+    await expectFrameVisible(jump(1))
+    await jump(9).click()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(open, 'A distant jump gives focus back to the visible opener').toBeFocused()
+    expect(page.url()).toBe(address)
+    expect(await page.evaluate(() => window.scrollY)).toBe(scroll)
+  } finally { await cleanup(request) }
+})
+
+test('short theatre reveals its filmstrip without moving the main controls', async ({ page, request }) => {
+  try {
+    const { id } = await newAlbumWithPhotos(request, 3)
+    const name = await albumTitle(request, id)
+    await page.setViewportSize({ width: 320, height: 256 })
+    await page.goto(`/gallery/album?id=${id}`)
+    await page.getByRole('button', { name: `Photo 2 of 3, ${name}`, exact: true }).click()
+    const dialog = page.getByRole('dialog', { name })
+    const strip = dialog.getByRole('group', { name: 'Filmstrip' })
+    const close = dialog.getByRole('button', { name: 'Close', exact: true })
+    const next = dialog.getByRole('button', { name: 'Next photo', exact: true })
+    const toggle = dialog.getByRole('button', { name: 'Show filmstrip' })
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(strip).toBeHidden()
+    const controlPositions = [await close.boundingBox(), await next.boundingBox()]
+    await toggle.click()
+    await expect(strip.getByRole('button', { name: 'Jump to photo 2 of 3' })).toHaveAttribute('aria-current', 'true')
+    expect([await close.boundingBox(), await next.boundingBox()]).toEqual(controlPositions)
+    await dialog.getByRole('button', { name: 'Hide filmstrip' }).click()
+    await expect(strip).toBeHidden()
+    await expect(toggle).toBeFocused()
+    await page.addStyleTag({ content: ':root { font-size: 200% }' })
+    const previous = dialog.getByRole('button', { name: 'Previous photo', exact: true })
+    for (const control of [close, previous, next, toggle]) {
+      const box = (await control.boundingBox())!
+      expect(box.x).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width).toBeLessThanOrEqual(320)
+      expect(box.y + box.height).toBeLessThanOrEqual(256)
+    }
+  } finally { await cleanup(request) }
+})
+
+test('theatre entry is absent for an empty album and one photo needs no filmstrip', async ({ page, request }) => {
+  try {
+    const id = await newAlbum(request, { status: 'published' })
+    await page.goto(`/gallery/album?id=${id}`)
+    await expect(page.getByText('No photos in this album yet.')).toBeVisible()
+    const open = page.getByRole('button', { name: 'View in theatre', exact: true })
+    await expect(open).toHaveCount(0)
+    const single = await newAlbumWithPhotos(request, 1)
+    const name = await albumTitle(request, single.id)
+    await page.goto(`/gallery/album?id=${single.id}`)
+    await open.click()
+    const dialog = page.getByRole('dialog', { name })
+    await expect(dialog.getByRole('img')).toHaveAttribute('alt', `Photo 1 of 1, ${name}`)
+    await expect(dialog.getByRole('group', { name: 'Filmstrip' })).toHaveCount(0)
+    await expect(dialog.getByRole('button', { name: 'Next photo', exact: true })).toBeDisabled()
+  } finally { await cleanup(request) }
+})
 
 test('a photo opens full screen, the arrow keys and buttons move between photos, and Escape returns to the same thumbnail', async ({ page, request }) => {
   try {
@@ -429,6 +534,23 @@ test('a photo opens full screen, the arrow keys and buttons move between photos,
 
 test.describe('on a touch phone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+
+  test('panning the filmstrip scrolls it without advancing the stage', async ({ page, request }) => {
+    try {
+      const { id } = await newAlbumWithPhotos(request, 12)
+      const name = await albumTitle(request, id)
+      await page.goto(`/gallery/album?id=${id}`)
+      await page.getByRole('button', { name: 'View in theatre', exact: true }).tap()
+      const dialog = page.getByRole('dialog', { name })
+      const strip = dialog.getByRole('group', { name: 'Filmstrip' })
+      const box = await strip.boundingBox()
+      expect(box).not.toBeNull()
+      const { x, y, width, height } = box!
+      await swipe(page, { x: x + width - 48, y: y + height / 2 }, { x: x + 32, y: y + height / 2 })
+      await expect.poll(() => strip.evaluate(element => element.scrollLeft)).toBeGreaterThan(0)
+      await expect(dialog.getByRole('img')).toHaveAttribute('alt', `Photo 1 of 12, ${name}`)
+    } finally { await cleanup(request) }
+  })
 
   test('a tapped photo opens full screen, swipes move between photos without wrapping, and Close returns to the album', async ({ page, request }) => {
     try {
@@ -511,11 +633,11 @@ test('on a phone the viewer loads the web copy of the photo shown and its neighb
     await page.keyboard.press('ArrowRight')
     await expect.poll(() => viewerImagesLoaded(page)).toBe(true)
     expect(webCopies.map(photoId).sort()).toEqual([order[23], order[24], order[25], order[26]].sort())
-    await expect(page.getByRole('dialog').locator('img')).toHaveCount(3)
+    await expect(page.getByRole('dialog').locator('.stage img')).toHaveCount(3)
   } finally { await cleanup(request) }
 })
 
-test('on a phone, closing the viewer far down a long album keeps the album scroll and focuses the last photo shown', async ({ page, request }) => {
+test('on a phone, closing the viewer after an off-screen photo keeps the album scroll and focuses the opener', async ({ page, request }) => {
   test.setTimeout(120_000)
   try {
     const { id } = await newAlbumWithPhotos(request, 16)
@@ -537,7 +659,7 @@ test('on a phone, closing the viewer far down a long album keeps the album scrol
       if (close === 'Escape') await page.keyboard.press('Escape')
       else await dialog.getByRole('button', { name: 'Close', exact: true }).click()
       await expect(page.getByRole('dialog')).toHaveCount(0)
-      await expect(thumb(12), `${close}: focus is on the photo last shown`).toBeFocused()
+      await expect(thumb(1), `${close}: focus returns to the visible opener`).toBeFocused()
       await page.waitForTimeout(200)
       expect(await page.evaluate(() => window.scrollY), `${close}: the album does not scroll`).toBe(scrollBefore)
     }

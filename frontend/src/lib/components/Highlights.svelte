@@ -63,13 +63,13 @@
 {/if}
 
 <style>
-  .highlights { margin: 24px 0 0; }
+  .highlights { margin: var(--space-3) 0 0; }
   h2 {
     font-family: Oswald, Impact, 'Arial Narrow', sans-serif;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.02em;
-    margin: 0 0 12px;
+    margin: 0 0 var(--space-2);
     /* The global heading colour is white for dark sections; this sits on the white album panel. */
     color: var(--navy);
   }
@@ -79,7 +79,7 @@
     padding: 0;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
-    gap: 16px;
+    gap: var(--space-2);
   }
   li { min-width: 0; }
   /* The box is always exactly 16:9. Its child fills it absolutely, so a long label can never grow it
@@ -103,8 +103,8 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 10px;
-    padding: 12px;
+    gap: var(--space-1);
+    padding: var(--space-2);
     border: 0;
     border-radius: 4px;
     background: var(--navy);
@@ -146,7 +146,7 @@
   }
   .watch {
     display: inline-block;
-    margin-top: 6px;
+    margin-top: var(--space-1);
     color: var(--navy);
     font-weight: 700;
     text-decoration: underline;

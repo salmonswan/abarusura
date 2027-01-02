@@ -22,8 +22,8 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 10px 12px;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--page-gutter);
     background: rgb(12 20 50 / 94%);
     backdrop-filter: blur(6px);
     border-bottom: 1px solid var(--line);
@@ -32,7 +32,7 @@
   .home {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--space-1);
     flex-shrink: 0;
   }
 
@@ -56,11 +56,11 @@
     flex-basis: 100%;
     display: flex;
     flex-wrap: wrap;
-    gap: 8px 16px;
+    gap: var(--space-half) var(--space-2);
   }
 
   nav a {
-    padding: 6px 2px;
+    padding: var(--space-1) 0;
     color: var(--mist);
     font-size: 14px;
     border-bottom: 2px solid transparent;
@@ -77,7 +77,7 @@
   }
 
   .join {
-    padding: 11px 10px;
+    padding-inline: var(--space-1);
     font-size: 13px;
     flex-shrink: 0;
   }
@@ -89,8 +89,8 @@
       z-index: 20;
       height: var(--header-h);
       flex-wrap: nowrap;
-      gap: 22px;
-      padding: 10px 28px;
+      gap: var(--space-2);
+      padding: var(--space-1) var(--space-3);
     }
 
     .home img {
@@ -110,7 +110,7 @@
     }
 
     .join {
-      padding: 11px 20px;
+      padding-inline: var(--space-2);
       font-size: 14px;
     }
   }

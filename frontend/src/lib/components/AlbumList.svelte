@@ -64,7 +64,7 @@
   .albums {
     background: var(--white);
     color: var(--navy);
-    padding: 18px clamp(16px, 4vw, 40px) 40px;
+    padding: var(--space-3) var(--page-gutter) var(--space-5);
     min-height: 420px;
   }
   .albums:focus-visible {
@@ -78,12 +78,12 @@
     padding: 0;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
-    gap: 20px;
+    gap: var(--space-3);
   }
   a {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--space-1);
     color: var(--navy);
     border-radius: 6px;
     overflow-wrap: anywhere;

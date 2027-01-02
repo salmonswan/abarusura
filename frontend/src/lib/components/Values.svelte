@@ -50,9 +50,9 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: space-around;
-    gap: 20px 32px;
+    gap: var(--space-2) var(--space-4);
     margin: 0;
-    padding: 30px 24px;
+    padding: var(--space-4) var(--page-gutter);
     list-style: none;
     font-size: 24px;
     font-weight: 500;

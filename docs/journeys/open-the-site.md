@@ -9,4 +9,5 @@ Failure paths:
 - No photo files: the navy background and gradient stand in, and the first photo's alt text is still read out.
 - Directus is down: the strip says the fixtures could not load and offers Retry. The rest of the page works. The smoke test fails, so a broken setup cannot pass the gates. The latest album section stays hidden.
 - No published album: there is no latest album section, heading or empty message.
-Covered by: frontend/e2e/smoke.spec.ts, frontend/e2e/home.spec.ts, frontend/e2e/matchday.spec.ts, frontend/e2e/shell.spec.ts, frontend/e2e/home-album.spec.ts, frontend/src/lib/albums-api.test.ts
+The shared header, page sections and footer use the same 8-point spacing system. Page gutters widen at tablet and desktop widths without causing horizontal page scroll or hiding keyboard focus.
+Covered by: frontend/e2e/spacing.spec.ts, frontend/e2e/smoke.spec.ts, frontend/e2e/home.spec.ts, frontend/e2e/matchday.spec.ts, frontend/e2e/shell.spec.ts, frontend/e2e/home-album.spec.ts, frontend/src/lib/albums-api.test.ts

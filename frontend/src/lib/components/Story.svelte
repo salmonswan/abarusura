@@ -174,24 +174,24 @@
     height: auto;
     background: var(--white);
     border-radius: 50%;
-    padding: 10px;
+    padding: var(--space-1);
   }
 
-  .steps { padding: 0 clamp(16px, 4vw, 48px); }
+  .steps { padding: 0 var(--page-gutter); }
 
   .step {
     min-height: 90vh;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    padding: 40px 0;
+    padding: var(--space-5) 0;
     color: var(--mist);
   }
 
   .mobile-picture {
     width: 100%;
     height: clamp(180px, 55vw, 360px);
-    margin-bottom: 28px;
+    margin-bottom: var(--space-3);
   }
 
   .year {
@@ -200,14 +200,14 @@
     line-height: 1.1;
   }
 
-  h2 { margin: 10px 0; font-size: clamp(28px, 3.2vw, 40px); }
+  h2 { margin: var(--space-1) 0; font-size: clamp(28px, 3.2vw, 40px); }
 
   .step p {
     color: inherit;
     font-size: 17px;
     line-height: 1.6;
     max-width: 460px;
-    margin: 12px 0;
+    margin: var(--space-2) 0;
   }
 
   .big {
@@ -223,7 +223,7 @@
   .live .step:not(.current) .big { color: #9da6c7; }
 
   .tryline {
-    padding: 70px clamp(16px, 4vw, 48px);
+    padding: var(--space-8) var(--page-gutter);
     text-align: center;
     background: var(--red);
   }
@@ -235,9 +235,9 @@
     letter-spacing: 0.25em;
     text-transform: uppercase;
     line-height: 1.6;
-    margin: 0 0 12px;
+    margin: 0 0 var(--space-1);
   }
-  .tryline h2 { font-size: clamp(32px, 5vw, 46px); margin: 0 0 24px; }
+  .tryline h2 { font-size: clamp(32px, 5vw, 46px); margin: 0 0 var(--space-3); }
   .tryline .btn { background: var(--white); color: var(--navy); }
 
   @media (min-width: 960px) {
